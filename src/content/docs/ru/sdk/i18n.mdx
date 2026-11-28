@@ -1,0 +1,90 @@
+---
+title: Локализация (i18n)
+description: Локализация метаданных, настроек, меню и интерфейса плагина под текущий язык Telegram с помощью desktop.i18n и self.tr().
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+Плагины Ovygram автоматически подстраиваются под выбранный язык Telegram Desktop. Рекомендуется всегда задавать переводы минимум на **английском (`en`, fallback)** и **русском (`ru`)**.
+
+## Порядок выбора перевода
+
+`desktop.i18n` ищет подходящую строку строго в таком порядке:
+
+1. Точный код активного языка Telegram (например `ru`, `en`, `de`, `pt-br`).
+2. Базовый тег языка (например `pt` для `pt-br`).
+3. Базовый языковой пакет, если пользователь выбрал производный кастомный пакет.
+4. Английский (`en`), если он задан в плагине.
+5. Явно переданный `default`.
+6. Первый доступный перевод в словаре плагина.
+
+## Локализация метаданных
+
+Добавляйте `__name_i18n__` и `__description_i18n__` (словари `{код: строка}`, до 32 языков), чтобы список плагинов, карточка и установщик показывали локализованное название и описание, а обязательные `__name__` и `__description__` служили резервным вариантом:
+
+```python
+__id__ = "greeting"
+__name__ = "Greeting"
+__name_i18n__ = {"en": "Greeting", "ru": "Приветствие"}
+__description__ = "Localized example plugin."
+__description_i18n__ = {
+    "en": "Localized example plugin.",
+    "ru": "Пример плагина с поддержкой языков.",
+}
+```
+
+## Словарь `TRANSLATIONS` и `self.tr()`
+
+Объявите `TRANSLATIONS` в классе плагина и вызывайте `self.tr(...)`. Подписывайтесь на `language_changed`, чтобы перерегистрировать подписи, заданные при загрузке (меню, кнопки панелей, команды, `Placement`).
+
+```python
+from base_plugin import BasePlugin
+from desktop import i18n, ui
+
+class GreetingPlugin(BasePlugin):
+    TRANSLATIONS = {
+        "en": {"menu": "Greet", "hello": "Hello, {user}!"},
+        "ru": {"menu": "Поприветствовать", "hello": "Привет, {user}!"},
+    }
+
+    def on_plugin_load(self):
+        self.menu_item = None
+        self.register_menu()
+        self.subscribe("language_changed", lambda _: self.register_menu())
+
+    def register_menu(self):
+        if self.menu_item is not None:
+            self.menu_item.remove()
+        self.menu_item = ui.add_menu_item("main", self.tr("menu"), self.on_greet)
+
+    def on_greet(self, _menu):
+        ui.show_dialog(
+            self.tr("hello", user="Ovygram"),
+            title=i18n.pick({"en": "Greeting", "ru": "Приветствие"}),
+        )
+```
+
+## Файлы `locales/<lang>.json` в `.ovyzip`
+
+Внутри архива `.ovyzip` можно положить плоские JSON-файлы `locales/en.json`, `locales/ru.json`:
+
+```json
+{
+  "menu": "Поприветствовать",
+  "hello": "Привет, {user}!"
+}
+```
+
+Методы `self.tr("key")`, `i18n.tr("key")` и `i18n.load_locales()` подхватывают их автоматически и объединяют со словарём `TRANSLATIONS`.
+
+## Справочник `desktop.i18n` <Badge text="v0.1.1" variant="tip" />
+
+| Функция / класс | Назначение |
+| --- | --- |
+| `i18n.language()` | Активный код языка Telegram (`"en"`, `"ru"`, `"pt-br"` и др.). |
+| `i18n.base_language()` | Базовый код языка для производных пакетов или `""`. |
+| `i18n.ui_language()` | Разрешённый системный язык интерфейса Ovygram: `"ru"` или `"en"`. |
+| `i18n.pick(mapping, default=None, *, language=None, **kwargs)` | Выбор и форматирование строки из словаря `{lang: text}` (безопасно при отсутствующих плейсхолдерах). |
+| `i18n.tr(key_or_map, default=None, *, language=None, **kwargs)` | Перевод словаря или ключа из `locales/` текущего плагина. |
+| `i18n.load_locales(subdir="locales", translations=None)` | Возвращает `Translator`, загруженный из `<plugin_dir>/<subdir>`. |
+| `i18n.Translator(translations=None, *, directory=None, subdir="locales")` | Переводчик по ключам (`tr()`, `add()`, `available_languages()`). |

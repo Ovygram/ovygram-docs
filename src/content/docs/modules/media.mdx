@@ -1,0 +1,55 @@
+---
+title: Media, Files & Playback
+description: Send photos, documents, voice messages, video notes, and albums; download attachments; pick local files; inspect downloads; and control media playback via desktop.media.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+All functions in `desktop.media` are asynchronous and operate on explicit `Account` / `Chat` objects.
+
+## Sending & Downloading Media
+
+| Function | Description |
+| --- | --- |
+| `await media.send_file(chat, path, *, caption="", progress=None, silent=False)` | Upload and send a document (`InputFile` / `InputFileBig` automatically). |
+| `await media.download_file(attachment, destination, *, progress=None)` | Download an `Attachment` atomically via a temp file; refreshes expired `file_reference` automatically. |
+| `await media.send_photo(chat, path, *, caption="", progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Send an image as a Telegram photo. |
+| `await media.send_voice(chat, path, *, duration, waveform=None, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Send a prepared Ogg/Opus voice message. |
+| `await media.send_video_note(chat, path, *, duration, size, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Send a square MP4 video note (`size` in pixels). |
+| `await media.send_album(chat, items, *, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Send 2–10 photos/videos (`media.AlbumItem`) as one album. |
+
+```python
+from desktop import media
+
+await media.send_album(chat, [
+    media.AlbumItem(photo_path, caption="Cover"),
+    media.AlbumItem(video_path, kind="video", duration=6.5, width=640, height=360),
+])
+```
+
+`progress` receives `desktop.models.Progress(account_id, transferred, total)`.
+
+## Native File Picker <Badge text="SDK 4" variant="tip" />
+
+```python
+path = await media.pick_file(account)
+if path is not None:
+    await media.send_file(chat, path, caption="Selected file")
+```
+
+Ovygram opens the OS file picker with the requesting plugin's ID in the title and copies the chosen file into the plugin installation's account data directory (the user's original filesystem path is not exposed). Returns `None` if cancelled.
+
+## Native Download Queue <Badge text="SDK 4" variant="tip" />
+
+- `entries = await media.downloads(account)` — returns visible download queue records (`chat_id`, `message_id`, `started`, `transferred`, `size`, `done`).
+- `cancelled = await media.cancel_download(account, entry)` — cancels an active download entry (returns `False` if already finished or replaced).
+
+## Audio & Voice Playback Control <Badge text="SDK 4" variant="tip" />
+
+```python
+state = await media.playback(chat.account_id, "song")  # or "voice"
+if state is not None:
+    await media.control_playback(chat.account_id, state, "seek", position_ms=30_000)
+```
+
+`state` contains `kind`, `chat_id`, `message_id`, `document_id`, `position_ms`, `duration_ms`, `playing`, and `buffering`. Supported actions: `"play"`, `"pause"`, `"stop"`, `"next"`, `"previous"`, `"seek"` (`position_ms` is clamped to track duration; stale snapshots fail safely if the track or account changed).

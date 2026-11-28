@@ -1,0 +1,84 @@
+---
+title: Commands
+description: Register slash commands with typed arguments, choices, aliases, and live autocomplete suggestions via desktop.commands.
+---
+
+`desktop.commands` lets plugins declare slash commands directly inside Telegram's message input field. When the user types `/`, Ovygram displays a native suggestion popup, completes names and arguments on **Tab**, shows ghost hints for upcoming arguments, and runs your handler on **Enter** without sending the command text to the chat.
+
+## Example
+
+```python
+from base_plugin import BasePlugin
+from desktop import commands
+
+class WeatherPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.cmd = commands.add(
+            "weather",
+            self.on_weather,
+            description="Current weather in a city",
+            args=[
+                commands.Arg("city", suggest=self.suggest_cities),
+                commands.Arg("days", type=int, default=1, choices=[1, 3, 7]),
+            ],
+            aliases=["погода"],
+            kinds=["user", "chat"],
+        )
+
+    async def suggest_cities(self, prefix, context):
+        # Return strings or (value, subtitle) pairs, up to 50 items.
+        return [("Berlin", "Germany"), ("Bern", "Switzerland")]
+
+    async def on_weather(self, context, city, days):
+        await context.reply(f"Weather in {city} for {days} day(s): sunny")
+```
+
+## API Reference
+
+### `commands.add(...)`
+
+```python
+commands.add(
+    name: str,
+    handler: Callable[..., Any],
+    *,
+    description: str = "",
+    args: Iterable[Arg] = (),
+    aliases: Iterable[str] = (),
+    kinds: Iterable[str] = (),
+) -> Command
+```
+
+- Returns a `Command` handle with `.remove()` (also cleaned up on unload).
+- `kinds` restricts the command to `"user"`, `"chat"`, and/or `"channel"`.
+- If two plugins declare the same command name, users can disambiguate with `/<plugin_id>:<command>`.
+- Double-slash `//text` and unknown commands (such as Telegram bot commands) are sent as ordinary messages. Pressing **Esc** closes the popup so **Enter** sends raw text.
+
+### `commands.Arg`
+
+```python
+commands.Arg(
+    name: str,
+    type: type = str,           # str | int | float | bool
+    choices: Sequence | None = None,
+    default: Any = commands.REQUIRED,
+    rest: bool = False,         # last str arg captures the rest of the line with spaces
+    suggest: Callable[[str, SuggestContext], Any] | None = None,
+    description: str = "",
+)
+```
+
+- Required arguments must precede optional arguments (those with `default`).
+- Values containing spaces in non-`rest` arguments are quoted with double quotes (`"New York"`).
+- `suggest(prefix, context)` may be sync or `async def`; Ovygram waits up to 2 seconds and discards stale results. `SuggestContext` provides `account_id`, `chat_id`, `kind`, and already-typed `args`.
+
+### `CommandContext`
+
+Passed as the first argument to `handler(context, *parsed_args)`:
+- `context.account_id` — active account ID.
+- `context.chat` — `Chat | None`.
+- `context.args` — tuple of parsed arguments.
+- `await context.reply(text)` — send a message into `context.chat`.
+- `context.insert(text)` — insert text into the compose field.
+
+If argument validation fails or the handler raises an error, the error is shown above the compose field and the text is not sent.

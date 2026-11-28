@@ -1,0 +1,89 @@
+---
+title: Аккаунты, клиент и TL API
+description: Мультиаккаунтные операции desktop.client, типизированная TL-схема desktop.tl, модели и client.navigate.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+Все операции в `desktop.client` **асинхронны** и явно привязаны к аккаунту Telegram. Каждый снимок (`Chat`, `Message`, `User`, `Attachment`, `Event`, `Progress`) содержит `account_id`, чтобы реакция на событие фонового аккаунта никогда случайно не ушла из активного окна другого аккаунта.
+
+## Быстрый пример
+
+```python
+from base_plugin import BasePlugin
+from desktop import client, tl
+
+class AccountsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.run_async(self.inspect())
+
+    async def inspect(self):
+        for account in await client.accounts():
+            state = await client.rpc(account, tl.updates.getState())
+            self.log(f"Аккаунт {account.id} ({account.name}), pts={state.pts}")
+```
+
+## Операции `desktop.client`
+
+| Метод | Результат и поведение |
+| --- | --- |
+| `await client.accounts()` | `list[Account]` открытых сессий Telegram. |
+| `await client.current_chat(account)` | `Chat \| None` последнего активного окна этого аккаунта. |
+| `await client.get_chat(account, chat_id)` | Снимок загруженного чата (с `input_peer`). |
+| `await client.get_user(account, user_id)` | Снимок загруженного пользователя. |
+| `await client.get_loaded_message(chat, message_id)` | Уже загруженное `Message \| None` без сетевого запроса. |
+| `await client.get_message(chat, message_id)` | Загрузка `Message \| None` из Telegram. |
+| `await client.history(chat, *, limit=50, offset_id=0)` | Страница истории, до 100 `Message`. |
+| `await client.send_message(chat, text, *, reply_to=None, silent=False, no_webpage=False)` | Отправка текста; возвращает TL `Updates`. |
+| `await client.edit_message(chat, message_id, text)` | Редактирование текста сообщения. |
+| `await client.delete_messages(chat, message_ids, *, revoke=True)` | Удаление сообщений. |
+| `await client.forward_messages(source, target, message_ids, *, silent=False)` | Пересылка между чатами одного аккаунта. |
+| `await client.rpc(account, request, *, dc_id=0, timeout=60)` | Любой типизированный TL-запрос; при ошибке бросает `RpcError(code, name, description)`. |
+| `await client.navigate(chat, destination="chat", *, item_id=0, window=None)` | <Badge text="SDK 4" variant="tip" /> Переход в окне аккаунта, которому принадлежит `chat`. |
+
+### Переходы через `client.navigate` <Badge text="SDK 4" variant="tip" />
+
+`await client.navigate(chat, destination, item_id=0, window=None)` открывает нужный экран в окне аккаунта `chat.account_id` (можно передать handle окна из дерева виджетов):
+
+- Без `item_id`: `"chat"`, `"profile"`, `"stories"`, `"back"`.
+- Требуют `item_id`: `"message"`, `"topic"`, `"story"`, `"media"` (для `"media"` сообщение должно быть загружено).
+
+```python
+saved = await client.get_chat(account, account.user_id)
+await client.navigate(saved, "chat")
+# Или переход сразу к конкретному сообщению:
+await client.navigate(chat, "message", item_id=message.id)
+```
+
+## Типизированная TL-схема (`desktop.tl`)
+
+`desktop.tl` содержит все конструкторы и методы закреплённой схемы `api.tl` с готовыми `.pyi`-типами.
+
+```python
+request = tl.messages.getHistory(
+    peer=chat.input_peer,
+    offset_id=0,
+    offset_date=0,
+    add_offset=0,
+    limit=25,
+    max_id=0,
+    min_id=0,
+    hash=0,
+)
+response = await client.rpc(chat.account_id, request)
+```
+
+- Поля передаются именованными аргументами; битовые `flags` вычисляются автоматически.
+- Флаги `flags.N?true` принимают `True` / `False`.
+- Ключевые слова Python и поле `self` получают суффикс `_`: `from_`, `self_`.
+- `tl.encode(obj)` и `tl.decode(raw_bytes)` проверяют типы, длину, вложенность и остаток буфера.
+- Выход из аккаунта завершает ожидающие запросы ошибкой `RpcError` (`ACCOUNT_CLOSED`).
+
+## Модели данных (`desktop.models`)
+
+- **`Account`**: `id` (`str`, `Main::Session::uniqueId()`), `user_id` (`int`), `name`, `active` (`bool`), `test_mode` (`bool`).
+- **`Chat`**: `account_id`, `id` (`int`, `PeerId` клиента), `kind` (`"user" | "chat" | "channel"`), `name`, `username`, `input_peer`.
+- **`User`**: `account_id`, `id`, `first_name`, `last_name`, `username`, `bot`, `self_`.
+- **`Message`**: `account_id`, `id`, `chat_id`, `text`, `date`, `outgoing`, `attachment` (`Attachment | None`), `raw` (декодированный TL-объект).
+- **`Attachment`**: `account_id`, `chat_id`, `message_id`, `kind`, `name`, `mime_type`, `size`.
+- **`Progress`**: `account_id`, `transferred`, `total`.

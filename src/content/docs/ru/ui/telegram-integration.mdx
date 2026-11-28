@@ -1,0 +1,115 @@
+---
+title: Меню, панели, встраивание и Qt
+description: Интеграция в меню Telegram, верхнюю панель, строку ввода, экран настроек, декорации чатов/сообщений, редактор и сигналы Qt.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+## Пункты меню
+
+```python
+rule = ui.add_menu_item("message", self.tr("copy"), self.on_copy,
+                        kinds=["user", "chat", "channel"])
+```
+
+| `menu` | Где появляется | Поля `MenuContext` |
+| --- | --- | --- |
+| `"main"` | Боковое главное меню Telegram | `account_id` (`chat=None`, `message=None`) |
+| `"chat"` | «⋮» в заголовке чата и контекстное меню списка чатов | `account_id`, `chat` |
+| `"profile"` | <Badge text="SDK 4" variant="tip" /> Меню профиля пользователя, группы или канала | `account_id`, `chat` |
+| `"message"` | Контекстное меню сообщения | `account_id`, `chat`, `message` |
+
+`callback(menu)` может быть синхронным или `async def`. `rule.remove()` снимает пункт меню.
+
+## Свои кнопки в панелях Telegram
+
+`ui.add_panel_button(...)` добавляет нативные кнопки прямо в панели клиента:
+
+| `panel` | Расположение |
+| --- | --- |
+| `"chat.top_bar"` | Верхняя панель открытого чата, перед штатными кнопками справа |
+| `"compose"` | Строка ввода, между кнопками вложения и текстовым полем |
+| `"search.actions"` | <Badge text="SDK 4" variant="tip" /> Панель поиска сообщений возле иконки календаря |
+
+```python
+btn = ui.add_panel_button(
+    "chat.top_bar", "★", self.on_panel_click,
+    tooltip=self.tr("tip"), width=40, priority=10,
+    kinds=["user", "chat", "channel"],
+)
+# Обновление на лету:
+btn.update(text="✓", tooltip=self.tr("done"))
+```
+
+Обработчик получает `PanelContext(account_id, chat, panel, handle)`. Лимиты: ширина `32`–`160`, приоритет `-10000`..`10000`, до 16 кнопок на установку (64 на весь клиент).
+
+## Постоянное встраивание (`ui.Placement`) <Badge text="SDK 4" variant="tip" />
+
+`ui.Placement(factory, position="inside", **selector)` встраивает дерево элементов каждый раз, когда открывается подходящий контейнер (и автоматически снимает его при закрытии или выгрузке):
+
+```python
+self.placement = ui.Placement(
+    lambda handle: ui.Button(self.tr("counter"), on_click=self.open_counter,
+                             variant="settings_row"),
+    name="settings.main",
+)
+```
+
+Именованные контейнеры: `"settings.main"`, `"search.field"`, `"search.calendar"`, `"search.filters"`. Используйте [`widget_inspector.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/widget_inspector.ovyplugin) (`Ctrl+Shift+I`), чтобы смотреть классы, имена и доступные `positions` (`inside`, `before`, `after`). Защищённые системные окна закрыты для встраивания.
+
+## Встроенные элементы, клавиши и палитра
+
+Имена встроенных элементов (`ui.ELEMENTS`):
+- `chat.top_bar.call`, `chat.top_bar.search`, `chat.top_bar.info`, `chat.top_bar.menu`
+- `compose.attach`, `compose.emoji`, `compose.send`, `compose.field`
+
+```python
+ui.element("chat.top_bar.call").hide()
+ui.element("chat.top_bar.search").on_click(self.on_search, replace=True)
+ui.on_key("Ctrl+Alt+U", self.uppercase, replace=True, element="compose.field")
+ui.set_colors({"windowBg": "#101820"})  # ui.reset_colors() возвращает тему
+ui.set_clipboard("скопированный текст")
+```
+
+## Декорации чатов и сообщений
+
+```python
+# Оформление строки чата (или chat="*" с account= для всех чатов аккаунта)
+chat_mark = ui.decorate_chat(chat, [
+    ui.fill_rect(0, 8, 4, 46, "#00bcd4", radius=2),
+], background="#1500bcd4", footer_height=0)
+
+# Оформление пузыря сообщения (footer_height=1..256 выделяет область под пузырём)
+msg_mark = ui.decorate_message(message, [
+    ui.text(-58, 16, "★ найдено", "#ff9800", size=11),
+], background="#22ff9800")
+
+# Скрыть чаты из списка и папок (поиск их по-прежнему находит)
+hidden = ui.hide_chats([chat])
+```
+
+## Строка ввода и API редактора SDK 4
+
+Базовые функции:
+- `await ui.compose_text()`, `await ui.compose_state()` (`{text, cursor, selection_start, selection_end}`)
+- `ui.set_compose_text(text)`, `ui.insert_compose_text(text)`, `ui.replace_compose_text(start, end, text, select=False)`
+- `ui.on_compose_change(callback)` (только пользовательские правки)
+
+Атомарные операции редактора <Badge text="SDK 4" variant="tip" /> (проверяют ревизию и выделение перед применением):
+- `snap = await ui.editor_snapshot(chat, kind="message" | "album")`
+- `await ui.set_draft(snap, text, tags=())`, `await ui.suggest_draft(snap, text)`
+- `await ui.editor_reply(snap, message_id=None)`, `await ui.editor_edit(snap, message_id)`
+- `await ui.choose_attachments(snap)`, `await ui.reorder_attachments(snap, order)`, `await ui.set_attachment_caption(snap, index, caption)`
+
+## Низкоуровневый доступ к Qt (`desktop.native`)
+
+<Aside type="caution">
+  Имена классов, сигналов и слотов Qt — внутренние детали Telegram Desktop и могут меняться между версиями. Везде, где достаточно `desktop.ui`, используйте его.
+</Aside>
+
+- `await ui.widget_tree(depth=8, root=None)` / `await ui.widget_at_cursor()`
+- `await ui.get_property(widget, name)` / `ui.set_property(widget, name, value)`
+- `ui.hide_widgets(**selector)` / `ui.on_widget_click(callback, replace=False, **selector)`
+- `native.on_window(callback)` — события показа/скрытия окон, диалогов и меню
+- `native.connect(widget, signal, callback)` — подписка на любой Qt-сигнал (например `"windowTitleChanged"`)
+- `await native.methods(widget)` / `await native.invoke(widget, name, *args)`

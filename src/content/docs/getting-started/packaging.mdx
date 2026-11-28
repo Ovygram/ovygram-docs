@@ -1,0 +1,102 @@
+---
+title: Packaging & Dependencies
+description: Plugin metadata rules, single-file .ovyplugin vs multi-file .ovyzip packages, PyPI dependencies, and porting Android plugins.
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+Ovygram supports two primary package formats:
+
+- **`<id>.ovyplugin`** — a single Python file (`.py` and `.plugin` are also accepted for local import).
+- **`<id>.ovyzip`** — a ZIP archive containing `plugin.json`, Python modules, locales, and assets (`.zip` is also accepted locally).
+
+For moderation and the plugin repository, packages must use `.ovyplugin` or `.ovyzip` named after `__id__`.
+
+## Metadata Tags
+
+Metadata is parsed statically with Python's `ast` module **without executing plugin code**. Every tag must be assigned **once** at module top level using a plain Python literal.
+
+| Tag | Required | Rules |
+| --- | --- | --- |
+| `__id__` | Yes | Lowercase `[a-z0-9_]{1,25}`; reserved Windows device names (`con`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`) are rejected. |
+| `__name__` | Yes | Non-empty single-line string, up to 128 characters (English fallback). |
+| `__description__` | Yes | Non-empty string (multiline allowed), up to 2000 characters (English fallback). |
+| `__name_i18n__` | Recommended | Dict `{lang: str}`, up to 32 languages, max 128 chars each (e.g. `{"en": "...", "ru": "..."}`). |
+| `__description_i18n__` | Recommended | Dict `{lang: str}`, up to 32 languages, max 2000 chars each. |
+| `__author__` | Yes | Non-empty single-line string, up to 128 characters. Exact literal `"Ovygram"` is reserved for official packages. |
+| `__version__` | Yes | Up to 15 chars, dot-separated numbers, optional Latin suffix only after a dot (`1`, `1.2`, `1.2b`, `1.2.3rc1`). |
+| `__release__` | Moderation | `True` (public repository release) or `False` (local/unlisted). Defaults to `False` on local import; required explicitly for moderation submissions. |
+| `__platform__` | Yes | Must be `"desktop"`. |
+| `__desktop_sdk__` | Yes | Integer from `1` to `4`. Use `4` for current SDK 4 & localization features. |
+| `__requirements__` | Optional | List of up to 32 PyPI requirement strings (max 200 chars each). |
+
+The entry module must define exactly one subclass of `base_plugin.BasePlugin`.
+
+## Multi-File Packages (`.ovyzip`)
+
+Use `.ovyzip` when your plugin has helper modules, `locales/<lang>.json` translation files, icons, or native components.
+
+<FileTree>
+- my_plugin.ovyzip
+  - plugin.json
+  - main.py
+  - helpers.py
+  - locales/
+    - en.json
+    - ru.json
+  - assets/
+    - icon.png
+</FileTree>
+
+`plugin.json` must sit at the archive root with exact keys `id` and `entry`:
+
+```json
+{
+  "id": "my_plugin",
+  "entry": "main.py"
+}
+```
+
+- Import sibling modules relatively: `from .helpers import format_value`.
+- Read bundled resources from `Path(__file__).parent`.
+- Archive limits: **32 MiB** compressed, **64 MiB** unpacked, **1 MiB** for the entry source file, max **512** entries. Absolute paths, `..`, symlinks, case-insensitive collisions, and Windows reserved names are rejected.
+- Start quickly from the official [multi-file plugin template](https://github.com/Ovygram/Ovygram/tree/main/tools/ovygram/template) (`pack.py` + `pyrightconfig.json`).
+
+### Installations & Integrity
+
+Each installed copy receives a unique `installation_id`. Settings, `get_plugin_data_dir()`, handlers, and menus are isolated per `installation_id` — two installed instances of the same `__id__` do not share state. Before starting a plugin, Ovygram verifies the SHA-256 of the installed package and extracted files.
+
+## PyPI Dependencies (`__requirements__`)
+
+Declare third-party libraries from PyPI in `__requirements__`:
+
+```python
+__requirements__ = ["requests>=2.31,<3", "qrcode[pil]>=8.2,<9", "pillow>=11"]
+```
+
+- Only package names, optional extras, and version specifiers are allowed. Direct URLs, local paths, environment markers (`; sys_platform == ...`), and pip flags are rejected.
+- **Pre-built wheels only:** Ovygram installs binary/pure-Python wheels for CPython 3.13 (`win_amd64` / `manylinux`) and never compiles source distributions on the user's machine.
+- Dependencies are resolved together across enabled plugins in an isolated `pip` subprocess and appended to `sys.path` *after* the standard library and SDK. If an already-loaded package version changes, Ovygram prompts for a restart.
+- Verify wheel availability ahead of time:
+
+```bash
+pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --no-deps <package>
+pip download --only-binary=:all: --python-version 3.13 --platform manylinux2014_x86_64 --no-deps <package>
+```
+
+## Porting Android Plugins
+
+Ovygram keeps familiar concepts (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), but it is **Telegram Desktop**, not Android — there is no Java, Android SDK, or Xposed emulation.
+
+| Android pattern | Ovygram Desktop SDK 4 |
+| --- | --- |
+| Android metadata | Add `__platform__ = "desktop"`, `__desktop_sdk__ = 4`, `__release__`, and EN/RU i18n tags |
+| `TLRPC.TL_*` callbacks | `await desktop.client.rpc(account, desktop.tl.messages.getHistory(...))` |
+| Sending messages/files | `await desktop.client.send_message(chat, text)` / `await desktop.media.send_file(...)` |
+| Hooks | `self.add_hook("before_send" \| "before_rpc" \| "after_rpc" \| "before_updates", cb)` |
+| Android UI / toasts | `desktop.ui` (`Dialog`, `Window`, `Section`, `ChatBar`, `add_menu_item`, `add_panel_button`) |
+| Background threads | `self.run_async(coro)`, `desktop_utils.run_in_background`, `await desktop_utils.run_on_ui(fn)` |
+
+<Aside type="caution">
+  Importing `android`, `java`, `jnius`, or `org` raises a clear porting error when loaded on desktop. Remove Android-specific imports and replace them with `desktop.*` APIs.
+</Aside>

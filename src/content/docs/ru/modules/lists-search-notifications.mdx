@@ -1,0 +1,88 @@
+---
+title: Списки, поиск и уведомления
+description: Постраничное чтение диалогов, участников и общих медиа (desktop.lists), фильтры штатного поиска (desktop.search) и правила уведомлений рабочего стола (desktop.notifications).
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+## Чтение и скрытие списков (`desktop.lists`) <Badge text="SDK 4" variant="tip" />
+
+Все три читателя — асинхронные итераторы (`async for`). Прервите цикл в любой момент, чтобы остановить загрузку следующих страниц:
+
+- `lists.dialogs(account, *, folder_id=None, limit=50)` — TL-записи диалогов.
+- `lists.participants(chat, *, query="", limit=100)` — TL-записи участников группы, супергруппы или канала.
+- `lists.shared_media(chat, *, kind="photo_video", limit=50)` — снимки `Message` (`kind`: `"photo_video"`, `"photo"`, `"video"`, `"file"`, `"music"`, `"voice"`, `"url"`).
+
+```python
+from desktop import lists
+
+async for msg in lists.shared_media(chat, kind="file", limit=20):
+    if msg.attachment and msg.attachment.name.lower().endswith(".pdf"):
+        self.log(msg.attachment.name)
+```
+
+Локальное скрытие строк на штатных экранах (возвращает `WidgetRule` с `.remove()`):
+
+- `lists.hide_members(chat, peer_ids)` — скрыть участников на экране участников.
+- `lists.hide_shared_media(chat, message_ids)` — скрыть записи в общих медиа.
+
+---
+
+## Фильтры штатного поиска (`desktop.search`) <Badge text="SDK 4" variant="tip" />
+
+Зарегистрируйте кнопку в `"search.actions"`, чтобы получить `PanelContext` с `handle` активной панели поиска, и подключите свой предикат через `search.add_filter(...)`:
+
+```python
+from desktop import search, ui
+
+class SearchLinksPlugin(BasePlugin):
+    def on_plugin_load(self):
+        ui.add_panel_button("search.actions", "2↗", self.toggle,
+                            tooltip="Только сообщения с двумя ссылками")
+
+    def toggle(self, panel):
+        rule = search.add_filter(
+            panel.handle,
+            panel.account_id,
+            lambda row: row.links >= 2,
+            chat=panel.chat,
+            media="url",   # "", "photo", "video", "document", "voice", "url"
+            min_date=0,
+            max_date=0,
+        )
+        bar = ui.Insert(
+            panel.handle,
+            ui.Row(
+                ui.Button("Две ссылки ×", lambda: (rule.remove(), bar.close()), variant="chip", width="fit"),
+                ui.Button("Искать дальше", rule.more, variant="subtle", width="fit"),
+            ),
+            on_close=rule.remove,
+        ).show()
+```
+
+- `predicate(result)` может быть синхронным или `async def` и возвращает `bool`.
+- `search.Result` содержит `account_id`, `id`, `chat_id`, `sender_id`, `text`, `date`, `outgoing`, `has_media`, `links`.
+- После 6 пустых страниц подряд клиент приостанавливает сканирование до вызова `rule.more()`.
+
+---
+
+## Правила уведомлений рабочего стола (`desktop.notifications`) <Badge text="SDK 4" variant="tip" />
+
+Скрытие, замена текста или группировка штатных баннеров уведомлений на стороне клиента (без вызова Python на каждый баннер):
+
+```python
+from desktop import notifications
+
+rule = notifications.add_rule(
+    chat=None,                       # None = все аккаунты и чаты, либо конкретный Chat
+    contains="спойлер",              # поиск подстроки без учёта регистра
+    replacement="Скрытый спойлер",   # текст замены
+    hide=False,                      # True скрывает баннер полностью (имеет приоритет)
+    group_seconds=30,                # 0..3600 с — объединение повторных баннеров
+    priority=10,                     # -10000..10000
+)
+# Позже:
+rule.remove()
+```
+
+Правила применяются **после** проверок приватности Telegram: заблокированный экран, скрытый предпросмотр и коды входа сохраняют штатное поведение.

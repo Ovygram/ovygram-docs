@@ -1,0 +1,117 @@
+---
+title: Lifecycle, Settings & Async
+description: BasePlugin methods, declarative ui.settings controls, persistent storage, background tasks, timers, and desktop.supports capability checks.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## `BasePlugin`
+
+Every plugin defines a single class inheriting from `base_plugin.BasePlugin`:
+
+```python
+from base_plugin import BasePlugin
+import desktop
+from desktop_utils import run_in_background, run_on_ui, set_timer
+from file_utils import get_plugin_data_dir
+```
+
+| Method | Thread | Purpose |
+| --- | --- | --- |
+| `on_plugin_load(self)` | UI thread | Initialize state, register hooks, menus, commands, timers, and UI. |
+| `on_plugin_unload(self)` | UI thread | Optional cleanup hook; SDK registrations are also removed automatically. |
+| `create_settings(self)` | UI thread | Return a list of `ui.settings` controls rendered on the plugin's settings page. |
+| `get_setting(key, default=None)` | Any | Read a plugin-wide persistent setting (JSON-serializable). |
+| `set_setting(key, value)` | UI thread | Persist a plugin-wide setting for this `installation_id`. |
+| `get_account_setting(account_id, key, default=None)` | Any | Read a setting scoped to one Telegram account. |
+| `set_account_setting(account_id, key, value)` | UI thread | Persist an account-scoped setting. |
+| `log(message)` | Any | Append a line to `plugins.log`. |
+| `subscribe(event, callback, priority=0)` | Any | Subscribe to a client/Telegram event; returns a `Registration` with `.cancel()`. |
+| `add_hook(point, callback, priority=0, request=None)` | Any | Register a synchronous hook; returns a `Registration` with `.cancel()`. |
+| `run_async(coroutine)` | Any | Schedule an `asyncio` coroutine owned by this plugin; returns a `Future`. |
+| `get_language()` / `get_base_language()` | Any | Return active Telegram language code and optional base language pack code. |
+| `tr(key_or_map, default=None, *, language=None, **kwargs)` | Any | Translate a key (from `self.TRANSLATIONS` / `locales/<lang>.json`) or a `{lang: text}` dict. |
+
+## Declarative Settings (`ui.settings`)
+
+Return controls from `create_settings()`. Editable values (`Switch`, `Input`, `Selector`) show a **Save settings** button and persist across updates and rollbacks. `Button` and `Link` invoke callbacks directly (sync or `async def`).
+
+```python
+from ui.settings import Button, Header, Input, Link, Selector, Switch
+
+class MyPlugin(BasePlugin):
+    def create_settings(self):
+        return [
+            Header(self.tr("connection")),
+            Switch("enabled", self.tr("enabled"), True),
+            Input("endpoint", self.tr("endpoint"), "https://example.com"),
+            Selector("mode", self.tr("mode"), ["Fast", "Balanced"], 0),
+            Button("test", self.tr("test_btn"), self.test_connection),
+            Link("dashboard", self.tr("open_page"), self.open_dashboard,
+                 description=self.tr("open_desc")),
+        ]
+```
+
+- `Header(text)` — section heading.
+- `Switch(key, text, default=False)` — boolean toggle.
+- `Input(key, text, default="")` — single-line text input.
+- `Selector(key, text, items, default=0)` — dropdown storing the selected integer index.
+- `Button(key, text, on_click)` — action button invoking `on_click()`.
+- `Link(key, text, on_click, description="")` — navigation row with an arrow and muted subtitle, ideal for opening a `ui.Section` or `ui.Window`.
+
+## Persistent Data Files (`file_utils`)
+
+Store state, caches, and downloaded files inside the plugin's private data directory:
+
+```python
+import json
+from file_utils import get_plugin_data_dir
+
+path = get_plugin_data_dir() / "state.json"          # plugin-wide
+acc_dir = get_plugin_data_dir(account_id)            # per-account
+
+# Atomic write: never leave a half-written file on disk.
+tmp = path.with_suffix(".tmp")
+tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+tmp.replace(path)
+```
+
+## Async Tasks, Background Pool & Timers (`desktop_utils`)
+
+The plugin host runs a dedicated `asyncio` event loop off the UI thread.
+
+```python
+from desktop_utils import create_task, run_in_background, run_on_ui, set_timer
+
+async def refresh(self):
+    data = await run_in_background(blocking_http_call, url)
+    await run_on_ui(lambda: self.set_setting("last_count", len(data)))
+
+def on_plugin_load(self):
+    # Managed timer: automatically cancelled on plugin unload.
+    self.timer = set_timer(3600, lambda: self.run_async(self.refresh()), repeat=True)
+```
+
+- `self.run_async(coro)` / `create_task(coro)` — returns a `concurrent.futures.Future`; cancelling it cancels the coroutine.
+- `await run_in_background(func, *args, **kwargs)` — executes blocking I/O or CPU work in a worker thread pool.
+- `await run_on_ui(func, *args, **kwargs)` — executes a synchronous callable on the main UI thread and returns its Python result.
+- `set_timer(seconds, callback, repeat=False)` — schedules a one-shot or repeating timer; returns a `Timer` with `.cancel()`.
+
+<Aside type="caution">
+  Write settings (`set_setting`, `set_account_setting`) on the main thread only (inside `on_plugin_load`, UI callbacks, or via `await run_on_ui(...)`).
+</Aside>
+
+## Runtime Capability Checks (`desktop.supports`)
+
+Check whether the running Ovygram build publishes an SDK symbol before calling optional or newer SDK 4 APIs:
+
+```python
+import desktop
+
+if desktop.supports("actions.register"):
+    ...
+if desktop.supports("ui.get_style_palette"):
+    ...
+```
+
+Supported module prefixes: `actions`, `client`, `commands`, `components`, `i18n`, `lists`, `media`, `native`, `notifications`, `search`, `ui`.

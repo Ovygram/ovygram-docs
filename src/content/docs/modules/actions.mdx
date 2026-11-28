@@ -1,0 +1,69 @@
+---
+title: Named Actions
+description: Bind one handler to menus, buttons, system tray, window shortcuts, global hotkeys, and local tg://ovyaction links via desktop.actions.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+<Badge text="SDK 4" variant="tip" /> `desktop.actions` binds a single named handler to multiple triggers: menus, UI buttons, window keyboard shortcuts, system tray items, OS-wide global hotkeys, and local `tg://ovyaction` links.
+
+## Example
+
+```python
+from base_plugin import BasePlugin
+import desktop
+from desktop import actions, client, ui
+
+class QuickActionsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        if desktop.supports("actions.register"):
+            self.run_async(self.setup())
+
+    async def setup(self):
+        self.action = await actions.register(
+            "open-saved",
+            self.tr("open_saved"),
+            self.on_invoke,
+            shortcut="Ctrl+Alt+S",
+            tray=True,
+            global_shortcut=True,
+            link=True,
+        )
+        self.action.add_menu("main")
+        self.log(self.action.link)  # tg://ovyaction?installation=...&name=open-saved
+
+    async def on_invoke(self, invocation):
+        accounts = await client.accounts()
+        account = next((a for a in accounts if a.id == invocation.account_id), None) or accounts[0]
+        saved = await client.get_chat(account, account.user_id)
+        await client.navigate(saved, "chat")
+```
+
+## Triggers & `Invocation`
+
+Every callback receives `actions.Invocation(source, account_id="", chat=None, message=None)`:
+
+| Trigger | How to bind | `invocation.source` & context |
+| --- | --- | --- |
+| Menu item | `action.add_menu("main" \| "chat" \| "profile" \| "message", kinds=...)` | Menu name, plus `account_id`, `chat`, and `message` (when applicable). |
+| UI button | `ui.Button("Run", on_click=action)` | `"button"` (or pass a custom `Invocation` explicitly). |
+| Window shortcut | `shortcut="Ctrl+Alt+S"` | `"shortcut"` (`account_id` is empty; pick active account or prompt). |
+| System tray | `tray=True` | `"tray"`, with the active main window's `account_id` when available. |
+| Local link | `link=True` (`action.link`) | `"link"` after Ovygram shows a confirmation prompt naming the installation and action. |
+| Global hotkey | `global_shortcut=True` | `"global_shortcut"`, works even when Ovygram is in the background. |
+
+## Global Shortcut Configuration
+
+Users bind a global hotkey either from the system tray's **Shortcut** item or when your plugin calls:
+
+```python
+configured = await self.action.configure_shortcut()
+```
+
+Ovygram opens a protected recording dialog (2–4 keys), checks conflicts against other plugin actions and push-to-talk, and stores the binding per `(installation_id, action.name)`. Returns `False` if the OS or desktop environment does not support global shortcuts.
+
+<Aside type="note">
+  - Action `name` must match `[a-z][a-z0-9_.-]{0,47}` and is unique within one installation.
+  - While Ovygram is locked (passcode lock), tray items are hidden and shortcuts/links are suspended.
+  - Call `action.remove()` to remove the action and all menu bindings created via `action.add_menu()`.
+</Aside>

@@ -1,0 +1,86 @@
+---
+title: Поверхности и виджеты
+description: Нативные диалоги, окна, страницы основной колонки, полосы чата, карточки, кнопки, ползунки и холсты в desktop.ui.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+Модуль `desktop.ui` строит нативные Qt-виджеты Telegram Desktop по декларативному дереву Python. Вызовы лишь ставят команду в очередь главного потока, поэтому их можно делать из `on_plugin_load`, хуков и фоновых корутин. Обработчики событий интерфейса всегда выполняются в главном потоке (`async def` запускаются автоматически как управляемые задачи).
+
+## Поверхности
+
+| Поверхность | Где отображается |
+| --- | --- |
+| `ui.Dialog(content, title="", width=0, height=0, on_close=None, *, footer_action=None)` | Модальное окно Telegram с прокручиваемым телом и штатной кнопкой закрытия/отмены. Сокращение: `ui.show_dialog(...)`. |
+| `ui.Window(content, title="", width=420, height=480, on_close=None, *, max_content_width=None)` | Отдельное окно с автоматической прокруткой. |
+| `ui.Section(content, title="", on_close=None, *, max_content_width=None)` | Страница в основной колонке Telegram (участвует в истории кнопки «Назад»). |
+| `ui.ChatBar(chat, content, on_close=None)` | Полоса над сообщениями конкретного чата. |
+| `ui.Insert(target, content, *, position="inside", on_close=None)` | <Badge text="SDK 4" variant="tip" /> Встраивание дерева виджетов в живой нативный виджет (`"inside"`, `"before"`, `"after"`). |
+| `ui.Overlay(target, canvas, on_close=None)` | Холст поверх любого нативного виджета (клики проходят сквозь него, если у `Canvas` нет `on_click`). |
+
+Общие методы поверхностей:
+- `.show()` — показать поверхность и вернуть `self`.
+- `.update(node, **props)` — обновить `text`, `value`, `tone`, `enabled`, `visible`, `selected`, `detail`, `colors`, `radius`, `color` или `commands`. Программные обновления не вызывают `on_change` / `on_toggle`.
+- `.draw(canvas, commands)` — перерисовать `Canvas`.
+- `.close()` — закрыть поверхность (дальнейший `.update()` бросит `ui.ObjectDestroyed`).
+
+<Aside type="tip">
+  **Правило нативных диалогов:** оставляйте не более **одного основного действия** на диалог через `footer_action=ui.Button(...)`. Telegram сам добавляет «Отмена»/крестик — не дублируйте кнопку «Закрыть» внутри тела диалога.
+</Aside>
+
+## Декларативные виджеты
+
+| Виджет | Основные параметры |
+| --- | --- |
+| `ui.Column(*children, gap=None, visible=None)` | Вертикальный контейнер; `gap` от `0` до `48`. |
+| `ui.Card(*children, gap=None, visible=None, background=None)` | Карточка с отступами и фоном текущей темы (`background="#RRGGBB"` опционально). |
+| `ui.Row(*children, align="center", spacing=8, wrap=False)` | Горизонтальный ряд; `align` — `"top" \| "center" \| "bottom"`, перенос строк через `wrap=True`. |
+| `ui.Divider()` | Тонкий разделитель в цветах темы. |
+| `ui.Spacer(height, width=None, stretch=None)` | Отступ или растягивающийся заполнитель (`Spacer(0, stretch=1)`). |
+| `ui.Text(text, align="left", *, tone="normal", bold=False, color=None)` | `tone` — `"normal" \| "muted" \| "accent" \| "positive" \| "attention"`; опциональный HEX `color`. |
+| `ui.Button(text, on_click=None, *, enabled=True, tooltip="", variant="primary", visible=None, detail="", selected=False, palette="theme", colors=None, radius=None)` | Нативная кнопка с ролями оформления. |
+| `ui.Input(text="", placeholder="", on_change=None, *, search=False)` | Поле ввода (`search=True` включает стиль поиска). |
+| `ui.Switch(text, value=False, on_toggle=None)` | Нативный переключатель. |
+| `ui.Slider(value=0, on_change=None, *, minimum=0, maximum=255, label="")` | Нативный целочисленный ползунок. |
+| `ui.Progress(value=0.0)` | Тонкая шкала прогресса от `0.0` до `1.0`. |
+| `ui.Image(path, height=0)` | Отображение локального изображения. |
+| `ui.Canvas(height, commands=(), on_click=None)` | Холст для 2D-отрисовки (`on_click(x, y)`). |
+
+Внутри `Row` любой узел принимает `width` (пиксели или `"fit"`) и `stretch` (`0`–`100`).
+
+### Варианты кнопок и локальные цвета
+
+Основные значения `variant`:
+- `"primary"`, `"secondary"`, `"subtle"`, `"danger"`, `"trash"`, `"chip"`, `"code"`, `"link"`, `"choice"` (с `detail` и `selected=True`), `"settings_row"`, `"dialog"`, `"dialog_danger"`, `"cancel"`.
+
+Локальные переопределения работают в обеих темах и не трогают глобальную палитру Telegram:
+
+```python
+ui.Button(
+    "Своё действие",
+    on_click=self.on_click,
+    variant="secondary",
+    colors={
+        "text": "#86A7C5",
+        "background": "#293C4A",
+        "border": "#507B9C",
+        "hover_text": "#FFFFFF",
+        "hover_background": "#355064",
+        "ripple": "#4A6D88",
+    },
+    radius=10,  # 0..64 логических пикселей
+)
+```
+
+Текущий каталог стилей клиента доступен через `await ui.get_style_palette()` (проверяйте `desktop.supports("ui.get_style_palette")`). Полный интерактивный пример — [`palette_lab.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/palette_lab.ovyplugin).
+
+### Команды рисования `Canvas`
+
+Используются в `ui.Canvas`, `ui.decorate_chat` и `ui.decorate_message`:
+
+- `ui.fill_rect(x, y, width, height, color, radius=0)`
+- `ui.line(x1, y1, x2, y2, color, width=1)`
+- `ui.ellipse(x, y, width, height, color)`
+- `ui.text(x, y, value, color, size=13)`
+
+Цвета — `#RRGGBB` или `#AARRGGBB`. Отрицательные `x`/`y` отсчитываются от правого/нижнего края. Лимиты: 2000 команд на `Canvas`, 64 на декорацию.

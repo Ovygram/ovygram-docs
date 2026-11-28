@@ -1,0 +1,117 @@
+---
+title: Жизненный цикл, настройки и потоки
+description: Методы BasePlugin, декларативные настройки ui.settings, каталог данных, фоновые задачи, таймеры и проверка возможностей desktop.supports.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## `BasePlugin`
+
+Каждый плагин объявляет один класс-наследник `base_plugin.BasePlugin`:
+
+```python
+from base_plugin import BasePlugin
+import desktop
+from desktop_utils import run_in_background, run_on_ui, set_timer
+from file_utils import get_plugin_data_dir
+```
+
+| Метод | Поток | Назначение |
+| --- | --- | --- |
+| `on_plugin_load(self)` | Главный | Инициализация, регистрация хуков, меню, команд, таймеров и UI. |
+| `on_plugin_unload(self)` | Главный | Необязательная очистка; регистрации SDK снимаются автоматически. |
+| `create_settings(self)` | Главный | Возвращает список элементов `ui.settings` для страницы плагина. |
+| `get_setting(key, default=None)` | Любой | Чтение общей настройки плагина (JSON-совместимые типы). |
+| `set_setting(key, value)` | Главный | Запись общей настройки экземпляра (`installation_id`). |
+| `get_account_setting(account_id, key, default=None)` | Любой | Чтение настройки конкретного аккаунта. |
+| `set_account_setting(account_id, key, value)` | Главный | Запись настройки конкретного аккаунта. |
+| `log(message)` | Любой | Запись строки в `plugins.log`. |
+| `subscribe(event, callback, priority=0)` | Любой | Подписка на событие; возвращает `Registration` с `.cancel()`. |
+| `add_hook(point, callback, priority=0, request=None)` | Любой | Регистрация синхронного хука; возвращает `Registration` с `.cancel()`. |
+| `run_async(coroutine)` | Любой | Запуск корутины в цикле `asyncio` плагина; возвращает `Future`. |
+| `get_language()` / `get_base_language()` | Любой | Код активного языка Telegram и базового языкового пакета. |
+| `tr(key_or_map, default=None, *, language=None, **kwargs)` | Любой | Перевод по ключу (`self.TRANSLATIONS` / `locales/<lang>.json`) или словарю `{lang: text}`. |
+
+## Декларативные настройки (`ui.settings`)
+
+Верните список элементов из `create_settings()`. Редактируемые поля (`Switch`, `Input`, `Selector`) показывают кнопку **Сохранить настройки** и сохраняются при обновлении и откате. `Button` и `Link` вызывают обработчик напрямую (синхронный или `async def`).
+
+```python
+from ui.settings import Button, Header, Input, Link, Selector, Switch
+
+class MyPlugin(BasePlugin):
+    def create_settings(self):
+        return [
+            Header(self.tr("connection")),
+            Switch("enabled", self.tr("enabled"), True),
+            Input("endpoint", self.tr("endpoint"), "https://example.com"),
+            Selector("mode", self.tr("mode"), ["Быстро", "Сбалансировано"], 0),
+            Button("test", self.tr("test_btn"), self.test_connection),
+            Link("dashboard", self.tr("open_page"), self.open_dashboard,
+                 description=self.tr("open_desc")),
+        ]
+```
+
+- `Header(text)` — заголовок секции.
+- `Switch(key, text, default=False)` — переключатель.
+- `Input(key, text, default="")` — однострочное текстовое поле.
+- `Selector(key, text, items, default=0)` — список выбора (сохраняет целочисленный индекс).
+- `Button(key, text, on_click)` — кнопка действия `on_click()`.
+- `Link(key, text, on_click, description="")` — строка перехода со стрелкой и серой подсказкой (удобно открывать `ui.Section` или `ui.Window`).
+
+## Каталог данных (`file_utils`)
+
+Храните состояние, кэш и скачанные файлы в каталоге данных плагина:
+
+```python
+import json
+from file_utils import get_plugin_data_dir
+
+path = get_plugin_data_dir() / "state.json"          # общий для экземпляра
+acc_dir = get_plugin_data_dir(account_id)            # отдельный для аккаунта
+
+# Атомарная запись: файл никогда не окажется записанным наполовину.
+tmp = path.with_suffix(".tmp")
+tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+tmp.replace(path)
+```
+
+## Фоновые задачи и таймеры (`desktop_utils`)
+
+В хосте плагинов работает отдельный цикл `asyncio` вне UI-потока.
+
+```python
+from desktop_utils import create_task, run_in_background, run_on_ui, set_timer
+
+async def refresh(self):
+    data = await run_in_background(blocking_http_call, url)
+    await run_on_ui(lambda: self.set_setting("last_count", len(data)))
+
+def on_plugin_load(self):
+    # Управляемый таймер: отменяется автоматически при выгрузке.
+    self.timer = set_timer(3600, lambda: self.run_async(self.refresh()), repeat=True)
+```
+
+- `self.run_async(coro)` / `create_task(coro)` — возвращает `concurrent.futures.Future`; `.cancel()` отменяет корутину.
+- `await run_in_background(func, *args, **kwargs)` — запускает блокирующую функцию в пуле потоков.
+- `await run_on_ui(func, *args, **kwargs)` — выполняет синхронную функцию в главном потоке и возвращает её результат.
+- `set_timer(seconds, callback, repeat=False)` — одноразовый или периодический таймер с методом `.cancel()`.
+
+<Aside type="caution">
+  Записывайте настройки (`set_setting`, `set_account_setting`) только в главном потоке (из `on_plugin_load`, обработчиков UI или через `await run_on_ui(...)`).
+</Aside>
+
+## Проверка возможностей (`desktop.supports`)
+
+Проверяйте наличие API в текущей сборке Ovygram перед вызовом опциональных функций SDK 4:
+
+```python
+import desktop
+
+if desktop.supports("actions.register"):
+    ...
+if desktop.supports("ui.get_style_palette"):
+    ...
+```
+
+Поддерживаемые модули: `actions`, `client`, `commands`, `components`, `i18n`, `lists`, `media`, `native`, `notifications`, `search`, `ui`.

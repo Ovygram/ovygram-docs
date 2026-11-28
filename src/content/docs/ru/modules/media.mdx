@@ -1,0 +1,55 @@
+---
+title: Медиа, файлы и плеер
+description: Отправка фото, документов, голосовых, видеокружков и альбомов; скачивание вложений; системный выбор файлов; очередь загрузок и управление плеером через desktop.media.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+Все функции модуля `desktop.media` асинхронны и явно принимают `Account` / `Chat`.
+
+## Отправка и скачивание медиа
+
+| Функция | Назначение |
+| --- | --- |
+| `await media.send_file(chat, path, *, caption="", progress=None, silent=False)` | Загрузка и отправка документа (`InputFile` / `InputFileBig` автоматически). |
+| `await media.download_file(attachment, destination, *, progress=None)` | Атомарное скачивание `Attachment` через временный файл; автоматически обновляет истёкший `file_reference`. |
+| `await media.send_photo(chat, path, *, caption="", progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Отправка изображения как фото. |
+| `await media.send_voice(chat, path, *, duration, waveform=None, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Отправка готового голосового Ogg/Opus. |
+| `await media.send_video_note(chat, path, *, duration, size, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Отправка квадратного MP4-видеокружка (`size` в пикселях). |
+| `await media.send_album(chat, items, *, progress=None, silent=False)` | <Badge text="SDK 4" variant="tip" /> Отправка альбома из 2–10 фото/видео (`media.AlbumItem`). |
+
+```python
+from desktop import media
+
+await media.send_album(chat, [
+    media.AlbumItem(photo_path, caption="Обложка"),
+    media.AlbumItem(video_path, kind="video", duration=6.5, width=640, height=360),
+])
+```
+
+Колбэк `progress` получает `desktop.models.Progress(account_id, transferred, total)`.
+
+## Системный выбор файла <Badge text="SDK 4" variant="tip" />
+
+```python
+path = await media.pick_file(account)
+if path is not None:
+    await media.send_file(chat, path, caption="Выбранный файл")
+```
+
+Ovygram открывает системный диалог выбора файла с ID плагина в заголовке и копирует выбранный файл в каталог данных установки для этого аккаунта (исходный путь пользователя не раскрывается). При отмене возвращает `None`.
+
+## Штатная очередь загрузок <Badge text="SDK 4" variant="tip" />
+
+- `entries = await media.downloads(account)` — список видимых записей очереди (`chat_id`, `message_id`, `started`, `transferred`, `size`, `done`).
+- `cancelled = await media.cancel_download(account, entry)` — отмена активной загрузки (`False`, если уже завершена или заменена).
+
+## Управление воспроизведением <Badge text="SDK 4" variant="tip" />
+
+```python
+state = await media.playback(chat.account_id, "song")  # или "voice"
+if state is not None:
+    await media.control_playback(chat.account_id, state, "seek", position_ms=30_000)
+```
+
+Снимок `state` содержит `kind`, `chat_id`, `message_id`, `document_id`, `position_ms`, `duration_ms`, `playing` и `buffering`. Команды: `"play"`, `"pause"`, `"stop"`, `"next"`, `"previous"`, `"seek"` (`position_ms` ограничивается длительностью; устаревший снимок после смены трека или аккаунта безопасно завершается ошибкой).

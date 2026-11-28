@@ -1,0 +1,96 @@
+---
+title: События и хуки
+description: Подписки на события Telegram и клиента через self.subscribe() и перехват исходящих сообщений, RPC и обновлений через self.add_hook().
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+## События (`self.subscribe`)
+
+```python
+class WatcherPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.subscribe("new_message", self.on_message)
+        self.subscribe("theme_changed", self.on_theme)
+
+    async def on_message(self, event):
+        if event.message and not event.message.outgoing:
+            self.log(f"[{event.account_id}] {event.chat_id}: {event.message.text[:60]}")
+
+    def on_theme(self, event):
+        self.log(f"Ночная тема: {(event.details or {}).get('night')}")
+```
+
+Синхронные обработчики вызываются в главном потоке; `async def` запускаются как управляемые задачи в цикле `asyncio` плагина. Обработчик получает объект `desktop.models.Event`.
+
+### Основные события
+
+| Событие | Поля `Event` |
+| --- | --- |
+| `new_message` | `account_id`, `message`, `chat_id` (включая исходящие и догруженные через `getDifference`) |
+| `edited_message` | `account_id`, `message`, `chat_id` |
+| `deleted_message` | `account_id`, `message_ids`, `chat_id` (для обычных чатов `None`) |
+| `account_changed` | `account_id` активированного аккаунта |
+| `accounts_changed` | `account_id` добавленной/удалённой сессии |
+| `chat_changed` | `account_id`, `chat` (`None` при закрытии чата) |
+
+### Расширенные и локальные события <Badge text="SDK 4" variant="tip" />
+
+| Событие | Содержимое |
+| --- | --- |
+| `reaction_changed` | `message_ids`, `chat_id`, `update.reactions` (типизированный TL-объект) |
+| `messages_read` | `chat_id`, `update` (`constructor_name`, `max_id` / `read_max_id` / `messages`) |
+| `topic_changed` | Создание, правка или закрепление темы форума в `update` |
+| `theme_changed` | `details["night"]` (`bool`) при смене локальной палитры клиента |
+| `selection_changed` | `details["items"]` (список `{chat_id, message_id}`), `details["window"]` |
+| `download_started` | `chat_id`, `message_ids`, `details["size"]` (в байтах; путь к файлу не раскрывается) |
+| `download_finished` | `chat_id`, `message_ids`, `details["size"]` |
+| `language_changed` | `details`: `{"language": "...", "base_language": "...", "ui_language": "en" \| "ru"}` |
+
+---
+
+## Синхронные хуки (`self.add_hook`)
+
+Хуки перехватывают трафик на лету, поэтому они **должны быть синхронными и быстрыми** (выполняются в главном потоке).
+
+```python
+from base_plugin import BasePlugin
+from hook_utils import CANCEL, MODIFY, HookResult
+
+class UpperPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_hook("before_send", self.on_send,
+                      request="messages.sendMessage", priority=10)
+
+    def on_send(self, message):
+        if message.text.startswith("/cancel"):
+            return HookResult(CANCEL, reason="Отменено плагином")
+        if message.text.startswith("/upper "):
+            message.text = message.text.removeprefix("/upper ").upper()
+            return HookResult(MODIFY, message)
+        return HookResult()  # DEFAULT: сохраняет исходное сообщение и форматирование
+```
+
+| Точка перехвата | Аргумент | Возможности |
+| --- | --- | --- |
+| `before_send` | `OutgoingMessage(account_id, request)` | Изменение `message.text`, подписи, `InputMedia`, `request.multi_media` или отмена отправки. |
+| `before_rpc` | `RpcContext(account_id, request_id, request)` | Изменение полей TL-запроса или отмена RPC. |
+| `after_rpc` | `RpcResponse(account_id, request_id, response, error, request)` | Изменение TL-байтов `response` или словаря `error`, либо отмена обработки. |
+| `before_updates` | `UpdateContext(account_id, updates)` | Изменение входящего пакета `Updates` или пропуск (`CANCEL`). |
+
+### Стратегии (`hook_utils`)
+
+- `HookResult()` или `None` — `DEFAULT` (без изменений).
+- `HookResult(MODIFY, value)` — применить изменённую копию и передать следующему хуку.
+- `HookResult(MODIFY_FINAL, value)` — применить и остановить цепочку.
+- `HookResult(CANCEL, reason="...")` — отменить операцию.
+
+### Важные правила
+
+<Aside type="caution">
+  - **Сохраняйте форматирование:** присваивание `message.text` сбрасывает `entities`. Если ничего не меняли — возвращайте `HookResult()`.
+  - **Фильтруйте через `request=`:** `request="messages.getHistory"` не декодирует посторонние запросы.
+  - **Порядок выполнения:** по убыванию `priority`, затем по ID плагина и порядку регистрации.
+  - **Защита от рекурсии:** задачи из `self.run_async(...)` внутри хука помнят цепочку вызывавших плагинов и пропускают их собственные хуки.
+  - **Изоляция ошибок:** исключение в `before_send` / `before_rpc` прерывает отправку с уведомлением; исключение в `after_rpc` / `before_updates` показывает уведомление и отдаёт клиенту исходные данные.
+</Aside>

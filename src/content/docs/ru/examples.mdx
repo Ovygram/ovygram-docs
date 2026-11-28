@@ -1,0 +1,41 @@
+---
+title: Примеры плагинов
+description: Полный каталог из 32 рабочих примеров Ovygram Desktop SDK 4 с поддержкой английского и русского языков.
+---
+
+Все примеры лежат в [`Ovygram/Ovygram/tools/ovygram/examples`](https://github.com/Ovygram/Ovygram/tree/main/tools/ovygram/examples), используют **Desktop SDK 4** и локализованы на английский и русский (`__name_i18n__`, `__description_i18n__`, `self.tr(...)` / `desktop.i18n`).
+
+## Полезные плагины
+
+| Пример | Что делает | Какие приёмы SDK показывает |
+| --- | --- | --- |
+| [`currency_rates`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/currency_rates.ovyplugin) | Страница курсов валют из главного меню или настроек | Фоновый HTTP (`urllib`), атомарный кэш на диске, таймер, `ui.Section`, `ui.Card`, `ui.settings.Link` |
+| [`weather`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/weather.ovyplugin) | Команда `/погода Город` (и `/weather`) присылает погоду в чат | PyPI `requests`, `desktop.commands` с подсказками городов, `desktop.i18n`, фоновая задача |
+| [`wiki_summary`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/wiki_summary.ovyplugin) | «Что это?» в меню сообщения — справка из Википедии | Асинхронный пункт меню, REST API, экранирование URL, `Dialog(footer_action=...)`, автовыбор языка |
+| [`rss_feed`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/rss_feed.ovyplugin) | Новые записи RSS/Atom в Избранное | Фоновый опрос, разбор XML, атомарное состояние, `ui.settings.Button`, защита от лавины |
+| [`clean_links`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/clean_links.ovyplugin) | Убирает `utm_*`, `fbclid`, `si` из отправляемых ссылок | Быстрый синхронный `before_send`; возврат `HookResult()` сохраняет форматирование |
+| [`away_reply`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/away_reply.ovyplugin) | Автоответ в личных чатах | Событие `new_message`, фильтрация, ограничение частоты, настройки по аккаунтам |
+| [`chat_stats`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/chat_stats.ovyplugin) | Самые активные участники и активность по часам | Постраничная `client.history`, `ui.Progress`, остановка при закрытии, графики `Canvas` |
+| [`reminders`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/reminders.ovyplugin) | «Напомнить через…» в меню сообщения | Несколько пунктов меню, атомарный JSON, общий таймер, переход `client.navigate` |
+| [`qr_code`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/qr_code.ovyplugin) | QR-код текста сообщения с отправкой как фото | Бинарное колесо PyPI (`Pillow` + `qrcode`), фоновый рендер, `media.send_photo` |
+| [`math_autocomplete`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/math_autocomplete.ovyplugin) | Подсказка результата `1+3=` в строке ввода | `on_compose_change`, `compose_state`, `replace_compose_text`, `on_key`, безопасный `ast` |
+| [`note_draft`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/note_draft.ovyplugin) | Локальный черновик заметки из меню или настроек | `ui.Window`, `ui.settings.Link`, валидация полей, тона статусов, сохранение словаря |
+| [`palette_lab`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/palette_lab.ovyplugin) | Интерактивный редактор палитры и скругления кнопок с экспортом JSON | `desktop.supports`, `ui.get_style_palette`, `Slider`, `Canvas`, локальные `colors`/`radius` |
+
+## Возможности SDK
+
+| Пример | Что демонстрирует |
+| --- | --- |
+| [`lifecycle`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/lifecycle.ovyplugin) | Загрузка/выгрузка, все 6 элементов `ui.settings` (`Header`, `Switch`, `Input`, `Selector`, `Button`, `Link`), `self.tr()` |
+| [`account_events`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/account_events.ovyplugin) | Аккаунты, типизированный TL RPC и события (`new_message`, `account_changed`, `chat_changed`, `reaction_changed`, `theme_changed`, `language_changed`) |
+| [`text_hooks`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/text_hooks.ovyplugin), [`rpc_hooks`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/rpc_hooks.ovyplugin) | Хуки отправки сообщений, запросов и ответов RPC |
+| [`media_transfer`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/media_transfer.ovyplugin) | `media.pick_file`, `media.send_file`, `media.download_file` с прогрессом, `media.downloads` и события загрузок |
+| [`ui_widgets`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/ui_widgets.ovyplugin), [`chat_bar`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/chat_bar.ovyplugin), [`section`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/section.ovyplugin), [`menus`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/menus.ovyplugin) | `Window`, `Card`/`Divider`/`Progress`/`Slider`/`Canvas`, `Dialog(footer_action=...)`, `ChatBar`, `Section` и все 4 меню (`main`, `chat`, `profile`, `message`) |
+| [`top_bar`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/top_bar.ovyplugin), [`chat_style`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/chat_style.ovyplugin), [`highlight`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/highlight.ovyplugin) | Встроенные элементы Telegram, декорации чатов/сообщений, цвета темы, `hide_chats` |
+| [`panel_buttons`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/panel_buttons.ovyplugin) | Нативные кнопки в `chat.top_bar` и `compose`, `PanelContext`, обновление на лету |
+| [`settings_button`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/settings_button.ovyplugin) | Встраивание строк в общие настройки через `ui.Placement` |
+| [`search_links`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/search_links.ovyplugin) | Пользовательский фильтр выдачи поиска (`desktop.search`, `search.actions`, `ui.Insert`) |
+| [`quick_actions`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/quick_actions.ovyplugin) | Именованные действия (`desktop.actions.register`): меню, трей, сочетания, глобальный хоткей, ссылка `tg://ovyaction` и `client.navigate` |
+| [`notification_filter`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/notification_filter.ovyplugin) | Скрытие, замена и группировка баннеров (`desktop.notifications.add_rule`) |
+| [`shared_files`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/shared_files.ovyplugin) | `desktop.lists.shared_media`, `lists.hide_shared_media` и `client.navigate` |
+| [`widget_inspector`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/widget_inspector.ovyplugin), [`native_events`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/native_events.ovyplugin) | Дерево виджетов Qt с позициями вставки, `Overlay`, события окон и сигналы/слоты Qt |

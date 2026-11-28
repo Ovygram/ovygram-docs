@@ -1,0 +1,59 @@
+---
+title: Ovygram Plugin SDK
+description: Пишите плагины на Python 3.13 для Ovygram (Telegram Desktop) с нативным интерфейсом Qt, Telegram TL API, хуками, командами и локализацией EN/RU.
+template: splash
+hero:
+  tagline: Плагины на Python 3.13 для Telegram Desktop — нативный интерфейс, типизированный TL API, хуки, команды и документация, удобная и людям, и ИИ.
+  actions:
+    - text: Быстрый старт
+      link: /ovygram-docs/ru/getting-started/quickstart/
+      icon: right-arrow
+    - text: Для ИИ-агентов (llms.txt)
+      link: /ovygram-docs/ru/ai-agents/
+      icon: document
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Возможности Ovygram Desktop SDK 4
+
+<CardGrid stagger>
+  <Card title="Нативный интерфейс Telegram" icon="laptop">
+    Создавайте диалоги, окна, страницы в основной колонке, полосы в чате, кнопки панелей, пункты меню и строки в настройках на штатных Qt-виджетах и палитре Telegram.
+  </Card>
+  <Card title="Полный Telegram TL API" icon="rocket">
+    Используйте асинхронные модули (`desktop.client`, `desktop.media`, `desktop.lists`) или отправляйте любые типизированные TL-запросы из `desktop.tl` для нескольких аккаунтов.
+  </Card>
+  <Card title="Глубокие хуки и команды" icon="setting">
+    Перехватывайте отправку сообщений, RPC и обновления, добавляйте слеш-команды с автодополнением (`desktop.commands`), именованные действия, фильтры поиска и правила уведомлений.
+  </Card>
+  <Card title="Удобно людям и ИИ" icon="open-book">
+    Чистый Markdown с автоматической генерацией `/llms.txt`, `/llms-full.txt` и `.pyi`-типов, чтобы ChatGPT, Claude, Cursor и Codex сразу писали рабочие плагины.
+  </Card>
+</CardGrid>
+
+## Быстрые ссылки
+
+<CardGrid>
+  <LinkCard
+    title="Быстрый старт за 5 минут"
+    description="Создайте, импортируйте и отладьте свой первый файл .ovyplugin."
+    href="/ovygram-docs/ru/getting-started/quickstart/"
+  />
+  <LinkCard
+    title="Основы SDK и локализация"
+    description="Жизненный цикл, настройки, фоновые задачи, события, хуки и EN/RU i18n."
+    href="/ovygram-docs/ru/sdk/lifecycle-settings/"
+  />
+  <LinkCard
+    title="32 рабочих примера"
+    description="Каталог практических плагинов и демонстраций всех модулей SDK 4."
+    href="/ovygram-docs/ru/examples/"
+  />
+  <LinkCard
+    title="Справочник для ИИ-агентов"
+    description="Прямые ссылки на llms.txt, llms-full.txt и объединённый файл .pyi-стабов."
+    href="/ovygram-docs/ru/ai-agents/"
+  />
+</CardGrid>

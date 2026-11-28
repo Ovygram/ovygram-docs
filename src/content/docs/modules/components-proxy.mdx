@@ -1,0 +1,45 @@
+---
+title: Native Components & Proxy Routes
+description: Launch a sandboxed helper binary bundled in a .ovyzip and offer per-category SOCKS5/HTTP proxy routes via desktop.components.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+<Badge text="SDK 3+" variant="note" /> <Badge text="SDK 4 Routes" variant="tip" /> `desktop.components` lets a `.ovyzip` plugin launch a single SHA-256-verified helper executable in an OS-restricted sandbox and offer local loopback proxy routes (`127.0.0.1`) that the user can assign in **Proxy Settings → Plugin Proxies**.
+
+## Component Lifecycle
+
+```python
+from desktop import components
+
+# Launch a helper bundled inside your .ovyzip (config is piped via stdin)
+started = await components.start("bin/helper", ["--mode", "local"], config=json_config)
+is_up = await components.running()
+has_net = await components.network_available()
+
+# Stop explicitly (also terminated automatically on disable, update, or client exit)
+await components.stop()
+```
+
+## Offering Proxy Routes <Badge text="SDK 4" variant="tip" />
+
+Once your component is listening on `127.0.0.1` with authentication enabled, offer SOCKS5 or HTTP routes independently per traffic category:
+
+| Route Category | Traffic | API Call |
+| --- | --- | --- |
+| `"default"` | Default client proxy | `await components.offer_socks5(port, user, password, routes=("default",), label="...")` |
+| `"api"` | Telegram MTProto API | `await components.offer_socks5(port, user, password, routes=("api",), label="...")` |
+| `"files"` | Telegram file uploads & downloads | `await components.offer_socks5(port, user, password, routes=("files",), label="...")` |
+| `"pages"` | In-app web pages | `await components.offer_http(port, user, password, routes=("pages",), label="...")` |
+| `"mini_apps"` | Telegram Mini Apps | `await components.offer_http(port, user, password, routes=("mini_apps",), label="...")` |
+
+- Omitting `routes` makes the offer available for all categories matching that protocol.
+- Pass `restore=True` to restore routes the user previously assigned to this installation in native settings.
+- `await components.proxy_active(route=None)` returns whether a specific category (or any category) is currently routed through this installation.
+- `await components.open_proxy_settings(wait_until_closed=False)` opens Telegram's native proxy assignment screen so the user can review and confirm routes.
+
+<Aside type="note">
+  - **Linux isolation:** components run in separate PID/mount namespaces; network access requires Landlock ABI 6+.
+  - **Windows isolation:** components run at Low Integrity with restricted SIDs inside a dedicated Job Object.
+  - Web routing (`pages`, `mini_apps`) requires compatible WebView2 (Windows) or WebKitGTK (Linux); external browsers keep system network settings.
+</Aside>

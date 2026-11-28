@@ -1,0 +1,84 @@
+---
+title: Команды с подсказками
+description: Слеш-команды поля ввода с типизированными аргументами, вариантами, алиасами и живыми подсказками через desktop.commands.
+---
+
+Модуль `desktop.commands` позволяет плагинам объявлять слеш-команды прямо в поле ввода сообщения. Когда пользователь набирает `/`, Ovygram показывает нативный список команд, дополняет имя и аргументы по **Tab**, рисует серую подсказку следующих аргументов и вызывает обработчик по **Enter** без отправки текста команды в чат.
+
+## Пример
+
+```python
+from base_plugin import BasePlugin
+from desktop import commands
+
+class WeatherPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.cmd = commands.add(
+            "погода",
+            self.on_weather,
+            description="Текущая погода в городе",
+            args=[
+                commands.Arg("город", suggest=self.suggest_cities),
+                commands.Arg("дни", type=int, default=1, choices=[1, 3, 7]),
+            ],
+            aliases=["weather"],
+            kinds=["user", "chat"],
+        )
+
+    async def suggest_cities(self, prefix, context):
+        # Строки или пары (значение, пояснение), не более 50.
+        return [("Москва", "Россия"), ("Минск", "Беларусь")]
+
+    async def on_weather(self, context, city, days):
+        await context.reply(f"Погода в {city} на {days} дн.: солнечно")
+```
+
+## Справочник API
+
+### `commands.add(...)`
+
+```python
+commands.add(
+    name: str,
+    handler: Callable[..., Any],
+    *,
+    description: str = "",
+    args: Iterable[Arg] = (),
+    aliases: Iterable[str] = (),
+    kinds: Iterable[str] = (),
+) -> Command
+```
+
+- Возвращает объект `Command` с методом `.remove()` (также снимается при выгрузке).
+- `kinds` ограничивает команду типами чатов `"user"`, `"chat"`, `"channel"`.
+- При совпадении имён у двух плагинов команду можно вызвать как `/<plugin_id>:<command>`.
+- `//текст` и незнакомые команды (например, команды ботов) уходят обычным сообщением. **Esc** закрывает список, после чего **Enter** отправляет текст как есть.
+
+### `commands.Arg`
+
+```python
+commands.Arg(
+    name: str,
+    type: type = str,           # str | int | float | bool
+    choices: Sequence | None = None,
+    default: Any = commands.REQUIRED,
+    rest: bool = False,         # последний строковый аргумент забирает остаток строки с пробелами
+    suggest: Callable[[str, SuggestContext], Any] | None = None,
+    description: str = "",
+)
+```
+
+- Обязательные аргументы идут первыми, необязательные (с `default`) — после них.
+- Значения с пробелами в обычных аргументах пишутся в двойных кавычках (`"Санкт-Петербург"`).
+- `suggest(prefix, context)` может быть обычной функцией или `async def`; клиент ждёт до 2 секунд и отбрасывает устаревшие ответы. `SuggestContext` содержит `account_id`, `chat_id`, `kind` и уже введённые `args`.
+
+### `CommandContext`
+
+Передаётся первым аргументом в `handler(context, *parsed_args)`:
+- `context.account_id` — ID активного аккаунта.
+- `context.chat` — `Chat | None`.
+- `context.args` — кортеж приведённых к типу аргументов.
+- `await context.reply(text)` — отправить сообщение в `context.chat`.
+- `context.insert(text)` — вставить текст в поле ввода.
+
+При ошибке валидации или исключении в обработчике ошибка показывается над полем, а текст в чат не отправляется.

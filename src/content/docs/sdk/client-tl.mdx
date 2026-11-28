@@ -1,0 +1,89 @@
+---
+title: Accounts, Client & TL API
+description: Multi-account operations in desktop.client, typed Telegram TL schema in desktop.tl, models, and client.navigate.
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+All operations in `desktop.client` are **asynchronous** and explicitly scoped to a Telegram account. Every snapshot (`Chat`, `Message`, `User`, `Attachment`, `Event`, `Progress`) carries `account_id` so background account events never accidentally act on the currently visible window's account.
+
+## Quick Example
+
+```python
+from base_plugin import BasePlugin
+from desktop import client, tl
+
+class AccountsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.run_async(self.inspect())
+
+    async def inspect(self):
+        for account in await client.accounts():
+            state = await client.rpc(account, tl.updates.getState())
+            self.log(f"Account {account.id} ({account.name}), pts={state.pts}")
+```
+
+## `desktop.client` Operations
+
+| Method | Returns / Behavior |
+| --- | --- |
+| `await client.accounts()` | `list[Account]` of all open Telegram sessions. |
+| `await client.current_chat(account)` | `Chat \| None` currently open in that account's last active window. |
+| `await client.get_chat(account, chat_id)` | Loaded `Chat` snapshot (including `input_peer`). |
+| `await client.get_user(account, user_id)` | Loaded `User` snapshot. |
+| `await client.get_loaded_message(chat, message_id)` | Already-loaded `Message \| None` without hitting the network. |
+| `await client.get_message(chat, message_id)` | Fetch `Message \| None` from Telegram. |
+| `await client.history(chat, *, limit=50, offset_id=0)` | Page of up to 100 `Message` objects. |
+| `await client.send_message(chat, text, *, reply_to=None, silent=False, no_webpage=False)` | Send a text message; returns TL `Updates`. |
+| `await client.edit_message(chat, message_id, text)` | Edit message text. |
+| `await client.delete_messages(chat, message_ids, *, revoke=True)` | Delete messages. |
+| `await client.forward_messages(source, target, message_ids, *, silent=False)` | Forward messages between chats of the same account. |
+| `await client.rpc(account, request, *, dc_id=0, timeout=60)` | Execute any typed TL method; raises `RpcError(code, name, description)`. |
+| `await client.navigate(chat, destination="chat", *, item_id=0, window=None)` | <Badge text="SDK 4" variant="tip" /> Navigate a window of `chat`'s account. |
+
+### `client.navigate` Destinations <Badge text="SDK 4" variant="tip" />
+
+`await client.navigate(chat, destination, item_id=0, window=None)` opens a screen inside a window belonging to `chat.account_id` (optionally targeted by a widget-tree handle):
+
+- No `item_id` needed: `"chat"`, `"profile"`, `"stories"`, `"back"`.
+- Requires `item_id`: `"message"`, `"topic"`, `"story"`, `"media"` (for `"media"`, the message must already be loaded).
+
+```python
+saved = await client.get_chat(account, account.user_id)
+await client.navigate(saved, "chat")
+# Or jump directly to a specific message:
+await client.navigate(chat, "message", item_id=message.id)
+```
+
+## Typed TL Schema (`desktop.tl`)
+
+`desktop.tl` exposes every constructor and method from Telegram Desktop's pinned `api.tl` schema, complete with `.pyi` type stubs.
+
+```python
+request = tl.messages.getHistory(
+    peer=chat.input_peer,
+    offset_id=0,
+    offset_date=0,
+    add_offset=0,
+    limit=25,
+    max_id=0,
+    min_id=0,
+    hash=0,
+)
+response = await client.rpc(chat.account_id, request)
+```
+
+- Pass fields as keyword arguments; `flags` bitmasks are computed automatically from non-`None` optional fields.
+- Flag-only booleans (`flags.N?true`) take `True` / `False`.
+- Python keywords and `self` get a trailing underscore: `from_`, `self_`.
+- `tl.encode(obj)` and `tl.decode(raw_bytes)` validate types, lengths, nesting, and trailing bytes.
+- Logging out of an account fails pending requests with `RpcError` (`ACCOUNT_CLOSED`).
+
+## Data Models (`desktop.models`)
+
+- **`Account`**: `id` (`str`, `Main::Session::uniqueId()`), `user_id` (`int`), `name`, `active` (`bool`), `test_mode` (`bool`).
+- **`Chat`**: `account_id`, `id` (`int`, Telegram Desktop `PeerId`), `kind` (`"user" | "chat" | "channel"`), `name`, `username`, `input_peer`.
+- **`User`**: `account_id`, `id`, `first_name`, `last_name`, `username`, `bot`, `self_`.
+- **`Message`**: `account_id`, `id`, `chat_id`, `text`, `date`, `outgoing`, `attachment` (`Attachment | None`), `raw` (decoded TL object).
+- **`Attachment`**: `account_id`, `chat_id`, `message_id`, `kind`, `name`, `mime_type`, `size`.
+- **`Progress`**: `account_id`, `transferred`, `total`.

@@ -1,0 +1,102 @@
+---
+title: Упаковка и зависимости
+description: Правила метаданных, одиночный .ovyplugin и многофайловый .ovyzip, библиотеки с PyPI и перенос Android-плагинов.
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+Ovygram поддерживает два основных формата пакетов:
+
+- **`<id>.ovyplugin`** — одиночный файл Python (локально также принимаются `.py` и `.plugin`).
+- **`<id>.ovyzip`** — ZIP-архив с `plugin.json`, модулями Python, локалями и ресурсами (локально также принимается `.zip`).
+
+Для модерации и репозитория плагинов принимаются только `.ovyplugin` и `.ovyzip`, названные по `__id__`.
+
+## Метаданные
+
+Метаданные читаются статически через `ast` **без запуска кода**. Каждый метатег должен объявляться **один раз** на верхнем уровне файла простым литералом.
+
+| Тег | Обязателен | Правила |
+| --- | --- | --- |
+| `__id__` | Да | Строчные `[a-z0-9_]{1,25}`; системные имена Windows (`con`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`) отклоняются. |
+| `__name__` | Да | Непустая однострочная строка до 128 символов (английский fallback). |
+| `__description__` | Да | Непустая строка (допустимы переносы), до 2000 символов (английский fallback). |
+| `__name_i18n__` | Рекомендуется | Словарь `{код_языка: строка}`, до 32 языков, до 128 символов (`{"en": "...", "ru": "..."}`). |
+| `__description_i18n__` | Рекомендуется | Словарь `{код_языка: строка}`, до 32 языков, до 2000 символов. |
+| `__author__` | Да | Непустая однострочная строка до 128 символов. Буквальное значение `"Ovygram"` зарезервировано за официальными пакетами. |
+| `__version__` | Да | До 15 символов, числа через точку, буквенный суффикс только после точки (`1`, `1.2`, `1.2b`, `1.2.3rc1`). |
+| `__release__` | Для модерации | `True` (публикация в репозитории) или `False` (локальный/непубличный). При локальном импорте по умолчанию `False`; для модерации обязателен явно. |
+| `__platform__` | Да | Должен быть `"desktop"`. |
+| `__desktop_sdk__` | Да | Целое число от `1` до `4`. Для актуального SDK 4 и локализации указывайте `4`. |
+| `__requirements__` | Опционально | Список до 32 зависимостей с PyPI (по 200 символов). |
+
+Точка входа должна объявлять ровно один класс-наследник `base_plugin.BasePlugin`.
+
+## Многофайловые пакеты (`.ovyzip`)
+
+Используйте `.ovyzip`, когда плагину нужны дополнительные модули, файлы переводов `locales/<lang>.json`, картинки или нативные компоненты.
+
+<FileTree>
+- my_plugin.ovyzip
+  - plugin.json
+  - main.py
+  - helpers.py
+  - locales/
+    - en.json
+    - ru.json
+  - assets/
+    - icon.png
+</FileTree>
+
+В корне архива должен лежать `plugin.json` ровно с полями `id` и `entry`:
+
+```json
+{
+  "id": "my_plugin",
+  "entry": "main.py"
+}
+```
+
+- Соседние модули импортируются относительно: `from .helpers import format_value`.
+- Ресурсы читайте от `Path(__file__).parent`.
+- Лимиты архива: **32 МиБ** сжатый, **64 МиБ** распакованный, **1 МиБ** на главный файл, до **512** файлов. Абсолютные пути, `..`, симлинки, коллизии регистра и системные имена Windows отклоняются.
+- Готовый старт — [шаблон многофайлового плагина](https://github.com/Ovygram/Ovygram/tree/main/tools/ovygram/template) (`pack.py` + `pyrightconfig.json`).
+
+### Экземпляры и целостность
+
+Каждая установка получает собственный `installation_id`. Настройки, `get_plugin_data_dir()`, обработчики и меню изолированы по `installation_id`: два экземпляра одного `__id__` не делят данные. Перед запуском Ovygram проверяет SHA-256 установленного пакета и распакованных файлов.
+
+## Сторонние библиотеки (`__requirements__`)
+
+Перечислите пакеты с PyPI в `__requirements__`:
+
+```python
+__requirements__ = ["requests>=2.31,<3", "qrcode[pil]>=8.2,<9", "pillow>=11"]
+```
+
+- Разрешены только имя пакета, опциональные extras и ограничения версий. URL, локальные пути, маркеры окружения (`; sys_platform == ...`) и флаги pip отклоняются.
+- **Только готовые wheels:** клиент ставит колёса для CPython 3.13 (`win_amd64` / `manylinux`) и не компилирует исходники на машине пользователя.
+- Зависимости разрешаются совместно для всех включённых плагинов в отдельном процессе `pip` и добавляются в конец `sys.path` *после* стандартной библиотеки и SDK. При смене версии уже загруженного пакета клиент попросит перезапуск.
+- Проверка наличия wheels заранее:
+
+```bash
+pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --no-deps <пакет>
+pip download --only-binary=:all: --python-version 3.13 --platform manylinux2014_x86_64 --no-deps <пакет>
+```
+
+## Перенос Android-плагинов
+
+Ovygram сохраняет привычный контракт (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), но это **Telegram Desktop** — без Java, Android API и эмуляции Xposed.
+
+| Android-плагин | Ovygram Desktop SDK 4 |
+| --- | --- |
+| Метаданные Android | Добавьте `__platform__ = "desktop"`, `__desktop_sdk__ = 4`, `__release__`, `__name_i18n__` / `__description_i18n__` |
+| Колбэки `TLRPC.TL_*` | `await desktop.client.rpc(account, desktop.tl.messages.getHistory(...))` |
+| Отправка сообщений/файлов | `await desktop.client.send_message(chat, text)` / `await desktop.media.send_file(...)` |
+| Хуки | `self.add_hook("before_send" \| "before_rpc" \| "after_rpc" \| "before_updates", cb)` |
+| Android UI и тосты | `desktop.ui` (`Dialog`, `Window`, `Section`, `ChatBar`, `add_menu_item`, `add_panel_button`) |
+| Фоновые потоки | `self.run_async(coro)`, `desktop_utils.run_in_background`, `await desktop_utils.run_on_ui(fn)` |
+
+<Aside type="caution">
+  Импорт `android`, `java`, `jnius` или `org` завершается понятной ошибкой о необходимости переноса. Удалите Android-импорты и замените их на `desktop.*`.
+</Aside>

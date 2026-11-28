@@ -1,0 +1,21 @@
+/* Ovygram accent palette matching Telegram Desktop / Ovygram theme */
+:root {
+	--sl-color-accent-low: #12263a;
+	--sl-color-accent: #3a8ee6;
+	--sl-color-accent-high: #9bc8f7;
+	--sl-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #dfeffe;
+	--sl-color-accent: #2277d4;
+	--sl-color-accent-high: #103766;
+}
+
+.sl-markdown-content table {
+	font-size: 0.92rem;
+}
+
+.sl-markdown-content code:not(pre code) {
+	border-radius: 0.25rem;
+}

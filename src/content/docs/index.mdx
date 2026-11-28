@@ -1,0 +1,59 @@
+---
+title: Ovygram Plugin SDK
+description: Build Python 3.13 plugins for Ovygram (Telegram Desktop) with native Qt UI, Telegram TL API access, hooks, commands, and EN/RU localization.
+template: splash
+hero:
+  tagline: Python 3.13 plugins for Telegram Desktop — native UI, typed TL API, hooks, commands, and first-class AI-readable docs.
+  actions:
+    - text: Get Started
+      link: /ovygram-docs/getting-started/quickstart/
+      icon: right-arrow
+    - text: For AI Agents (llms.txt)
+      link: /ovygram-docs/ai-agents/
+      icon: document
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Why Ovygram Desktop SDK 4
+
+<CardGrid stagger>
+  <Card title="Native Telegram UI" icon="laptop">
+    Build dialogs, windows, main-column sections, chat bars, panel buttons, menus, and embedded settings rows using Telegram's own Qt widgets and theme palette.
+  </Card>
+  <Card title="Full Telegram TL API" icon="rocket">
+    Use high-level async helpers (`desktop.client`, `desktop.media`, `desktop.lists`) or send any typed TL constructor from `desktop.tl` across multiple accounts.
+  </Card>
+  <Card title="Deep Hooks & Commands" icon="setting">
+    Intercept outgoing messages, RPCs, and updates, register slash commands with live autocomplete (`desktop.commands`), named actions, search filters, and notification rules.
+  </Card>
+  <Card title="Built for Humans & AI" icon="open-book">
+    Clean Markdown docs with automatic `/llms.txt`, `/llms-full.txt`, and typed `.pyi` stubs so ChatGPT, Claude, Cursor, and Codex write valid plugins on the first try.
+  </Card>
+</CardGrid>
+
+## Quick Links
+
+<CardGrid>
+  <LinkCard
+    title="5-Minute Quickstart"
+    description="Create, import, and debug your first .ovyplugin file."
+    href="/ovygram-docs/getting-started/quickstart/"
+  />
+  <LinkCard
+    title="Core SDK & Localization"
+    description="Lifecycle, declarative settings, async helpers, events, hooks, and EN/RU i18n."
+    href="/ovygram-docs/sdk/lifecycle-settings/"
+  />
+  <LinkCard
+    title="32 Working Examples"
+    description="Browse practical plugins and SDK capability demos."
+    href="/ovygram-docs/examples/"
+  />
+  <LinkCard
+    title="AI Agent Reference"
+    description="Direct links to llms.txt, llms-full.txt, and combined .pyi stubs."
+    href="/ovygram-docs/ai-agents/"
+  />
+</CardGrid>

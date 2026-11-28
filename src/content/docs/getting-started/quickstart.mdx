@@ -1,0 +1,77 @@
+---
+title: Quickstart
+description: Create, import, run, and debug your first Ovygram Desktop SDK 4 plugin in 5 minutes.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Ovygram plugins are written in **Python 3.13** and run in a dedicated plugin host process (`ovygram_host.py`). They can handle Telegram events, call any Telegram API method, intercept outgoing messages and RPCs, and build native Telegram Desktop UI.
+
+## Your First Plugin
+
+<Steps>
+
+1. **Create a file named `yourname_hello.ovyplugin`** (the file name should match `__id__`):
+
+   ```python
+   from base_plugin import BasePlugin
+   from desktop import ui
+
+   __id__ = "yourname_hello"
+   __name__ = "Hello Ovygram"
+   __name_i18n__ = {"en": "Hello Ovygram", "ru": "Привет, Ovygram"}
+   __version__ = "1.0.0"
+   __release__ = False
+   __author__ = "Your Name"
+   __description__ = "Adds a main menu item that opens a native greeting dialog."
+   __description_i18n__ = {
+       "en": "Adds a main menu item that opens a native greeting dialog.",
+       "ru": "Добавляет пункт в главное меню с нативным диалогом приветствия.",
+   }
+   __platform__ = "desktop"
+   __desktop_sdk__ = 4
+   __requirements__ = []
+
+
+   class HelloPlugin(BasePlugin):
+       TRANSLATIONS = {
+           "en": {"menu": "Say hello", "title": "Hello", "body": "Hello from Ovygram SDK 4!"},
+           "ru": {"menu": "Поздороваться", "title": "Привет", "body": "Привет из Ovygram SDK 4!"},
+       }
+
+       def on_plugin_load(self):
+           self.menu = ui.add_menu_item("main", self.tr("menu"), self.on_click)
+           self.log("Plugin loaded")
+
+       def on_plugin_unload(self):
+           self.log("Plugin unloaded")
+
+       def on_click(self, _menu):
+           ui.show_dialog(self.tr("body"), title=self.tr("title"))
+   ```
+
+2. **Import it in Ovygram**: open **Settings → Plugins → Import plugin**, pick `yourname_hello.ovyplugin`, and confirm installation. Newly imported plugins start disabled.
+
+3. **Enable and test**: toggle the plugin on, then open Telegram's main sidebar menu and click **Say hello** (or **Поздороваться** in Russian).
+
+4. **Update after edits**: open the plugin's page in **Settings → Plugins** and click **Update from file**. Your `installation_id`, settings, and data directory are preserved, and the previous version is kept for rollback.
+
+</Steps>
+
+<Aside type="tip">
+  Everything registered by a plugin (hooks, event subscriptions, menu items, panel buttons, placements, windows, actions, notification rules, and timers) is automatically cleaned up when the plugin is disabled or unloaded.
+</Aside>
+
+## Debugging & Recovery
+
+- **Logs:** `self.log(...)` and unhandled tracebacks are written to `plugins.log` inside the client profile directory. Click **Open log** at the bottom of **Settings → Plugins**.
+- **Crash protection:** If the client crashes while plugins are active, plugins stay paused on the next start until you click **Resume plugins**. Launch with `--disable-plugins` to disable plugins for a session.
+- **Keep the UI responsive:** Synchronous hooks and UI callbacks run on the UI thread. Run network, disk, or heavy work inside `async def` handlers or `desktop_utils.run_in_background(...)`.
+- **Unit testing outside the client:** Add `Telegram/PluginSDK` from [Ovygram/Ovygram](https://github.com/Ovygram/Ovygram) to `sys.path` and test your plugin logic offline with `unittest`.
+- **Offline UI preview:** On Linux, `tools/ovygram/ui-preview --plugin path/to/plugin.ovyplugin --lang en` (and `--lang ru`) renders your plugin's native Qt surfaces without a Telegram account.
+
+## Next Steps
+
+- [Packaging & Dependencies](/ovygram-docs/getting-started/packaging/) — multi-file `.ovyzip` archives, metadata rules, PyPI wheels, and porting Android plugins.
+- [Lifecycle, Settings & Async](/ovygram-docs/sdk/lifecycle-settings/) — `BasePlugin`, declarative settings, and background tasks.
+- [32 Working Examples](/ovygram-docs/examples/) — practical plugins and SDK capability demos.

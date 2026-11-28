@@ -1,0 +1,88 @@
+---
+title: Lists, Search & Notifications
+description: Lazily iterate dialogs, participants, and shared media (desktop.lists); filter native message search (desktop.search); and filter desktop banners (desktop.notifications).
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+## Reading & Filtering Telegram Lists (`desktop.lists`) <Badge text="SDK 4" variant="tip" />
+
+All three readers are `async` iterators — break out of `async for` at any time to stop fetching pages:
+
+- `lists.dialogs(account, *, folder_id=None, limit=50)` — yields raw dialog TL records.
+- `lists.participants(chat, *, query="", limit=100)` — yields participant TL records for groups, supergroups, and channels.
+- `lists.shared_media(chat, *, kind="photo_video", limit=50)` — yields `Message` snapshots (`kind` in `"photo_video"`, `"photo"`, `"video"`, `"file"`, `"music"`, `"voice"`, `"url"`).
+
+```python
+from desktop import lists
+
+async for msg in lists.shared_media(chat, kind="file", limit=20):
+    if msg.attachment and msg.attachment.name.lower().endswith(".pdf"):
+        self.log(msg.attachment.name)
+```
+
+Hide rows locally inside Telegram's native screens (server counts and pagination remain intact; returns a `WidgetRule` with `.remove()`):
+
+- `lists.hide_members(chat, peer_ids)` — hides member rows on the native members screen.
+- `lists.hide_shared_media(chat, message_ids)` — hides items on the native shared media screen.
+
+---
+
+## Native Message Search Filters (`desktop.search`) <Badge text="SDK 4" variant="tip" />
+
+Add a button in `"search.actions"` to receive a `PanelContext` with the active search panel `handle`, then attach a custom predicate filter with `search.add_filter(...)`:
+
+```python
+from desktop import search, ui
+
+class SearchLinksPlugin(BasePlugin):
+    def on_plugin_load(self):
+        ui.add_panel_button("search.actions", "2↗", self.toggle,
+                            tooltip="Messages with 2+ links")
+
+    def toggle(self, panel):
+        rule = search.add_filter(
+            panel.handle,
+            panel.account_id,
+            lambda row: row.links >= 2,
+            chat=panel.chat,
+            media="url",   # "", "photo", "video", "document", "voice", "url"
+            min_date=0,
+            max_date=0,
+        )
+        bar = ui.Insert(
+            panel.handle,
+            ui.Row(
+                ui.Button("Two links ×", lambda: (rule.remove(), bar.close()), variant="chip", width="fit"),
+                ui.Button("Search further", rule.more, variant="subtle", width="fit"),
+            ),
+            on_close=rule.remove,
+        ).show()
+```
+
+- `predicate(result)` can be sync or `async def` and returns `bool`.
+- `search.Result` provides `account_id`, `id`, `chat_id`, `sender_id`, `text`, `date`, `outgoing`, `has_media`, and `links`.
+- After 6 consecutive pages with no visible matches, Ovygram pauses until `rule.more()` is called.
+
+---
+
+## Desktop Notification Rules (`desktop.notifications`) <Badge text="SDK 4" variant="tip" />
+
+Filter, mask, or group native desktop notification banners without calling Python when each banner appears:
+
+```python
+from desktop import notifications
+
+rule = notifications.add_rule(
+    chat=None,                       # None = all accounts & chats, or pass a specific Chat
+    contains="spoiler",              # case-insensitive substring match
+    replacement="Hidden spoiler",    # replacement body text
+    hide=False,                      # True hides the banner completely (takes precedence)
+    group_seconds=30,                # 0..3600 seconds to coalesce repeated banners
+    priority=10,                     # -10000..10000
+)
+# Later:
+rule.remove()
+```
+
+Rules run **after** Telegram's privacy checks: passcode-locked sessions, disabled previews, and login-code notifications keep Telegram's native behavior.

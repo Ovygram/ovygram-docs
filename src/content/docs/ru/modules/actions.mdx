@@ -1,0 +1,69 @@
+---
+title: Именованные действия
+description: Привязка одного обработчика к меню, кнопкам, системному трею, сочетаниям клавиш, глобальным хоткеям и ссылкам tg://ovyaction через desktop.actions.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+<Badge text="SDK 4" variant="tip" /> Модуль `desktop.actions` связывает один именованный обработчик сразу с несколькими точками запуска: меню, кнопками интерфейса, сочетанием в окне, системным треем, глобальным сочетанием ОС и локальной ссылкой `tg://ovyaction`.
+
+## Пример
+
+```python
+from base_plugin import BasePlugin
+import desktop
+from desktop import actions, client
+
+class QuickActionsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        if desktop.supports("actions.register"):
+            self.run_async(self.setup())
+
+    async def setup(self):
+        self.action = await actions.register(
+            "open-saved",
+            self.tr("open_saved"),
+            self.on_invoke,
+            shortcut="Ctrl+Alt+S",
+            tray=True,
+            global_shortcut=True,
+            link=True,
+        )
+        self.action.add_menu("main")
+        self.log(self.action.link)  # tg://ovyaction?installation=...&name=open-saved
+
+    async def on_invoke(self, invocation):
+        accounts = await client.accounts()
+        account = next((a for a in accounts if a.id == invocation.account_id), None) or accounts[0]
+        saved = await client.get_chat(account, account.user_id)
+        await client.navigate(saved, "chat")
+```
+
+## Точки запуска и `Invocation`
+
+Обработчик получает `actions.Invocation(source, account_id="", chat=None, message=None)`:
+
+| Вход | Как привязать | `invocation.source` и контекст |
+| --- | --- | --- |
+| Пункт меню | `action.add_menu("main" \| "chat" \| "profile" \| "message", kinds=...)` | Имя меню, а также `account_id`, `chat` и `message` (где применимо). |
+| Кнопка UI | `ui.Button("Запустить", on_click=action)` | `"button"` (можно явно передать свой `Invocation`). |
+| Сочетание в окне | `shortcut="Ctrl+Alt+S"` | `"shortcut"` (`account_id` пуст; используйте активный аккаунт или диалог выбора). |
+| Системный трей | `tray=True` | `"tray"`, с `account_id` активного основного окна, если оно открыто. |
+| Локальная ссылка | `link=True` (`action.link`) | `"link"` после подтверждения в защищённом диалоге Ovygram. |
+| Глобальное сочетание | `global_shortcut=True` | `"global_shortcut"`, срабатывает даже в фоне. |
+
+## Настройка глобального сочетания
+
+Пользователь задаёт системное сочетание через пункт «Сочетание» в трее или вызов плагина:
+
+```python
+configured = await self.action.configure_shortcut()
+```
+
+Ovygram открывает защищённое окно записи (2–4 клавиши), проверяет конфликты с другими действиями и push-to-talk и сохраняет привязку для `(installation_id, action.name)`. Возвращает `False`, если ОС не поддерживает глобальные сочетания.
+
+<Aside type="note">
+  - Имя действия соответствует `[a-z][a-z0-9_.-]{0,47}` и уникально в пределах установки.
+  - При блокировке клиента код-паролем пункты трея скрываются, а сочетания и ссылки приостанавливаются.
+  - `action.remove()` снимает действие и все пункты меню из `action.add_menu()`.
+</Aside>

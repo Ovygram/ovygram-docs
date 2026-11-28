@@ -1,0 +1,90 @@
+---
+title: Localization (i18n)
+description: Localize plugin metadata, settings, menus, and UI automatically following Telegram's active language with desktop.i18n and self.tr().
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+Ovygram plugins automatically follow Telegram Desktop's active language setting. Every plugin should provide **English (`en`, fallback)** and **Russian (`ru`)** strings.
+
+## Resolution Order
+
+When picking a translation, `desktop.i18n` resolves in this exact order:
+
+1. Exact active Telegram language code (e.g. `ru`, `en`, `de`, `pt-br`).
+2. Primary language tag (e.g. `pt` for `pt-br`).
+3. Base language pack code (if the user runs a custom/derived Telegram language pack).
+4. English (`en`), if present in the plugin.
+5. Explicit `default` argument (if passed).
+6. First available entry provided by the plugin.
+
+## Localizing Metadata
+
+Use `__name_i18n__` and `__description_i18n__` (dicts of `{lang: str}`, up to 32 languages) so Ovygram's plugin list, plugin card, and installer dialog show localized text while `__name__` and `__description__` act as fallbacks:
+
+```python
+__id__ = "greeting"
+__name__ = "Greeting"
+__name_i18n__ = {"en": "Greeting", "ru": "Приветствие"}
+__description__ = "Localized example plugin."
+__description_i18n__ = {
+    "en": "Localized example plugin.",
+    "ru": "Пример плагина с поддержкой языков.",
+}
+```
+
+## Inline `TRANSLATIONS` & `self.tr()`
+
+Define `TRANSLATIONS` on your `BasePlugin` subclass and call `self.tr(...)` anywhere. Subscribe to `language_changed` to refresh labels that were registered up front (menus, panel buttons, commands, placements).
+
+```python
+from base_plugin import BasePlugin
+from desktop import i18n, ui
+
+class GreetingPlugin(BasePlugin):
+    TRANSLATIONS = {
+        "en": {"menu": "Greet", "hello": "Hello, {user}!"},
+        "ru": {"menu": "Поприветствовать", "hello": "Привет, {user}!"},
+    }
+
+    def on_plugin_load(self):
+        self.menu_item = None
+        self.register_menu()
+        self.subscribe("language_changed", lambda _: self.register_menu())
+
+    def register_menu(self):
+        if self.menu_item is not None:
+            self.menu_item.remove()
+        self.menu_item = ui.add_menu_item("main", self.tr("menu"), self.on_greet)
+
+    def on_greet(self, _menu):
+        ui.show_dialog(
+            self.tr("hello", user="Ovygram"),
+            title=i18n.pick({"en": "Greeting", "ru": "Приветствие"}),
+        )
+```
+
+## External Locale Files (`.ovyzip`)
+
+Inside a `.ovyzip` archive, place flat JSON tables in `locales/<lang>.json`:
+
+```json
+{
+  "menu": "Greet",
+  "hello": "Hello, {user}!"
+}
+```
+
+`self.tr("key")`, `i18n.tr("key")`, and `i18n.load_locales()` automatically load `locales/*.json` from the package directory and merge them with inline `TRANSLATIONS`.
+
+## `desktop.i18n` Reference <Badge text="v0.1.1" variant="tip" />
+
+| Function / Class | Description |
+| --- | --- |
+| `i18n.language()` | Active Telegram language code (e.g. `"en"`, `"ru"`, `"pt-br"`). |
+| `i18n.base_language()` | Base language pack code for derived packs, or `""`. |
+| `i18n.ui_language()` | Ovygram's resolved system UI language: `"ru"` or `"en"`. |
+| `i18n.pick(mapping, default=None, *, language=None, **kwargs)` | Pick and format a string from a `{lang: text}` dict. Safe on missing placeholders. |
+| `i18n.tr(key_or_map, default=None, *, language=None, **kwargs)` | Translate a dict or key using the active plugin's `locales/` directory. |
+| `i18n.load_locales(subdir="locales", translations=None)` | Return a `Translator` loaded from `<plugin_dir>/<subdir>`. |
+| `i18n.Translator(translations=None, *, directory=None, subdir="locales")` | Reusable key-based translator (`tr()`, `add()`, `available_languages()`). |

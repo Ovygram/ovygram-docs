@@ -1,0 +1,96 @@
+---
+title: Events & Hooks
+description: Subscribe to Telegram & desktop events with self.subscribe() and intercept outgoing messages, RPCs, and updates with self.add_hook().
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components';
+
+## Events (`self.subscribe`)
+
+```python
+class WatcherPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.subscribe("new_message", self.on_message)
+        self.subscribe("theme_changed", self.on_theme)
+
+    async def on_message(self, event):
+        if event.message and not event.message.outgoing:
+            self.log(f"[{event.account_id}] {event.chat_id}: {event.message.text[:60]}")
+
+    def on_theme(self, event):
+        self.log(f"Night mode: {(event.details or {}).get('night')}")
+```
+
+Synchronous callbacks run on the UI thread; `async def` callbacks run as managed tasks on the plugin's `asyncio` loop. Every handler receives `desktop.models.Event`.
+
+### Core Events
+
+| Event | Fields on `Event` |
+| --- | --- |
+| `new_message` | `account_id`, `message`, `chat_id` (includes outgoing and fetched differences) |
+| `edited_message` | `account_id`, `message`, `chat_id` |
+| `deleted_message` | `account_id`, `message_ids`, `chat_id` (`None` for non-channel deletions) |
+| `account_changed` | `account_id` of the newly active account |
+| `accounts_changed` | `account_id` of the added/removed session |
+| `chat_changed` | `account_id`, `chat` (`None` when the chat is closed) |
+
+### Extended & Desktop Events <Badge text="SDK 4" variant="tip" />
+
+| Event | Details |
+| --- | --- |
+| `reaction_changed` | `message_ids`, `chat_id`, `update.reactions` (typed TL object) |
+| `messages_read` | `chat_id`, `update` (`constructor_name`, `max_id` / `read_max_id` / `messages`) |
+| `topic_changed` | Forum topic creation, edit, or pin update in `update` |
+| `theme_changed` | `details["night"]` (`bool`) when the local client palette switches |
+| `selection_changed` | `details["items"]` (list of `{chat_id, message_id}`), `details["window"]` |
+| `download_started` | `chat_id`, `message_ids`, `details["size"]` (bytes; local file path stays private) |
+| `download_finished` | `chat_id`, `message_ids`, `details["size"]` |
+| `language_changed` | `details`: `{"language": "...", "base_language": "...", "ui_language": "en" \| "ru"}` |
+
+---
+
+## Synchronous Hooks (`self.add_hook`)
+
+Hooks intercept traffic inline and **must be synchronous and fast** (they execute on the UI thread).
+
+```python
+from base_plugin import BasePlugin
+from hook_utils import CANCEL, MODIFY, HookResult
+
+class UpperPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_hook("before_send", self.on_send,
+                      request="messages.sendMessage", priority=10)
+
+    def on_send(self, message):
+        if message.text.startswith("/cancel"):
+            return HookResult(CANCEL, reason="Cancelled by plugin")
+        if message.text.startswith("/upper "):
+            message.text = message.text.removeprefix("/upper ").upper()
+            return HookResult(MODIFY, message)
+        return HookResult()  # DEFAULT: preserve original message and entities
+```
+
+| Hook point | Argument | What you can do |
+| --- | --- | --- |
+| `before_send` | `OutgoingMessage(account_id, request)` | Modify `message.text`, caption, `InputMedia`, `request.multi_media`, or cancel sending. |
+| `before_rpc` | `RpcContext(account_id, request_id, request)` | Modify TL request fields or cancel the RPC. |
+| `after_rpc` | `RpcResponse(account_id, request_id, response, error, request)` | Inspect or modify TL `response` bytes / `error` dict, or cancel handling. |
+| `before_updates` | `UpdateContext(account_id, updates)` | Modify an incoming `Updates` packet or drop it (`CANCEL`). |
+
+### Hook Strategies (`hook_utils`)
+
+- `HookResult()` or `None` — `DEFAULT` (no change).
+- `HookResult(MODIFY, value)` — apply modified copy and continue the hook chain.
+- `HookResult(MODIFY_FINAL, value)` — apply modified copy and stop remaining hooks.
+- `HookResult(CANCEL, reason="...")` — cancel the operation.
+
+### Important Rules
+
+<Aside type="caution">
+  - **Preserve formatting:** Assigning `message.text` clears existing text entities. Always return `HookResult()` when nothing changed.
+  - **Filter with `request=`:** Passing `request="messages.getHistory"` avoids decoding unrelated TL packets.
+  - **Ordering:** Hooks run in descending `priority`, then by plugin ID, then registration order.
+  - **Self-recursion protection:** Async SDK calls launched via `self.run_async(...)` from inside a hook carry the caller chain and skip the plugin's own hooks.
+  - **Failure isolation:** An exception in `before_send` / `before_rpc` aborts the outgoing call with a notification; an exception in `after_rpc` / `before_updates` notifies the user and falls back to the original payload so Telegram keeps working.
+</Aside>

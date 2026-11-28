@@ -1,0 +1,45 @@
+---
+title: Компоненты и маршруты прокси
+description: Запуск изолированного бинарного компонента из .ovyzip и предложение маршрутов SOCKS5/HTTP по категориям через desktop.components.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+<Badge text="SDK 3+" variant="note" /> <Badge text="Маршруты SDK 4" variant="tip" /> Модуль `desktop.components` позволяет плагину `.ovyzip` запускать один проверенный по SHA-256 исполняемый файл в песочнице ОС и предлагать локальные маршруты прокси (`127.0.0.1`), которые пользователь выбирает в **Настройки прокси → Прокси плагинов**.
+
+## Жизненный цикл компонента
+
+```python
+from desktop import components
+
+# Запуск бинарника из архива .ovyzip (конфигурация передаётся в stdin)
+started = await components.start("bin/helper", ["--mode", "local"], config=json_config)
+is_up = await components.running()
+has_net = await components.network_available()
+
+# Явная остановка (также останавливается при выключении, обновлении или выходе)
+await components.stop()
+```
+
+## Маршруты прокси <Badge text="SDK 4" variant="tip" />
+
+После запуска своего локального сервера на `127.0.0.1` с аутентификацией предложите маршруты SOCKS5 или HTTP по категориям трафика:
+
+| Категория | Трафик | Вызов API |
+| --- | --- | --- |
+| `"default"` | Прокси клиента по умолчанию | `await components.offer_socks5(port, user, password, routes=("default",), label="...")` |
+| `"api"` | Запросы Telegram MTProto | `await components.offer_socks5(port, user, password, routes=("api",), label="...")` |
+| `"files"` | Скачивание и отправка файлов Telegram | `await components.offer_socks5(port, user, password, routes=("files",), label="...")` |
+| `"pages"` | Встроенные веб-страницы | `await components.offer_http(port, user, password, routes=("pages",), label="...")` |
+| `"mini_apps"` | Telegram Mini Apps | `await components.offer_http(port, user, password, routes=("mini_apps",), label="...")` |
+
+- Без `routes` предложение доступно для всех категорий соответствующего протокола.
+- `restore=True` возвращает маршруты, ранее назначенные пользователем этой установке.
+- `await components.proxy_active(route=None)` проверяет активность конкретной (или любой) категории этой установки.
+- `await components.open_proxy_settings(wait_until_closed=False)` открывает штатное окно назначения маршрутов.
+
+<Aside type="note">
+  - **Изоляция на Linux:** отдельные пространства PID и монтирования; сеть доступна при Landlock ABI 6+.
+  - **Изоляция на Windows:** Low Integrity, ограниченные SID и отдельный Job Object.
+  - Маршрутизация `pages` и `mini_apps` требует совместимых WebView2 (Windows) или WebKitGTK (Linux); внешний браузер использует системные настройки сети.
+</Aside>

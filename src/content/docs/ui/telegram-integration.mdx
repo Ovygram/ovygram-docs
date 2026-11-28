@@ -1,0 +1,115 @@
+---
+title: Menus, Panels, Placements & Native Qt
+description: Integrate directly into Telegram's menus, top bar, compose bar, settings screen, chat/message decorations, compose editor, and Qt signals.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+## Context & Main Menus
+
+```python
+rule = ui.add_menu_item("message", self.tr("copy"), self.on_copy,
+                        kinds=["user", "chat", "channel"])
+```
+
+| `menu` | Where it appears | `MenuContext` fields |
+| --- | --- | --- |
+| `"main"` | Telegram main sidebar menu | `account_id` (`chat=None`, `message=None`) |
+| `"chat"` | Chat top bar `⋮` menu & chat list context menu | `account_id`, `chat` |
+| `"profile"` | <Badge text="SDK 4" variant="tip" /> User, group, or channel profile menu | `account_id`, `chat` |
+| `"message"` | Message context menu | `account_id`, `chat`, `message` |
+
+`callback(menu)` may be sync or `async def`. Call `rule.remove()` to unregister early.
+
+## Native Panel Buttons
+
+Add native buttons directly inside Telegram's panels with `ui.add_panel_button(...)`:
+
+| `panel` | Location |
+| --- | --- |
+| `"chat.top_bar"` | Chat header bar, before native right-side buttons |
+| `"compose"` | Compose bar, between attach/sender buttons and the input field |
+| `"search.actions"` | <Badge text="SDK 4" variant="tip" /> Message search bar next to the calendar icon |
+
+```python
+btn = ui.add_panel_button(
+    "chat.top_bar", "★", self.on_panel_click,
+    tooltip=self.tr("tip"), width=40, priority=10,
+    kinds=["user", "chat", "channel"],
+)
+# Update live:
+btn.update(text="✓", tooltip=self.tr("done"))
+```
+
+Callbacks receive `PanelContext(account_id, chat, panel, handle)`. Limits: width `32`–`160`, priority `-10000`..`10000`, up to 16 buttons per plugin installation (64 client-wide).
+
+## Persistent Widget Embedding (`ui.Placement`) <Badge text="SDK 4" variant="tip" />
+
+`ui.Placement(factory, position="inside", **selector)` embeds your widget tree every time a matching native container opens (and cleans up automatically when closed or unloaded):
+
+```python
+self.placement = ui.Placement(
+    lambda handle: ui.Button(self.tr("counter"), on_click=self.open_counter,
+                             variant="settings_row"),
+    name="settings.main",
+)
+```
+
+Named insertion containers include `"settings.main"`, `"search.field"`, `"search.calendar"`, and `"search.filters"`. Use [`widget_inspector.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/widget_inspector.ovyplugin) (`Ctrl+Shift+I`) to inspect widget classes, names, and supported `positions` (`inside`, `before`, `after`). Protected system windows (install/trust/security surfaces) cannot be modified.
+
+## Built-in Elements, Keys & Theme Colors
+
+Built-in element names (`ui.ELEMENTS`):
+- `chat.top_bar.call`, `chat.top_bar.search`, `chat.top_bar.info`, `chat.top_bar.menu`
+- `compose.attach`, `compose.emoji`, `compose.send`, `compose.field`
+
+```python
+ui.element("chat.top_bar.call").hide()
+ui.element("chat.top_bar.search").on_click(self.on_search, replace=True)
+ui.on_key("Ctrl+Alt+U", self.uppercase, replace=True, element="compose.field")
+ui.set_colors({"windowBg": "#101820"})  # ui.reset_colors() restores defaults
+ui.set_clipboard("copied text")
+```
+
+## Chat & Message Decorations
+
+```python
+# Highlight a chat row (or chat="*" with account= for all chats of an account)
+chat_mark = ui.decorate_chat(chat, [
+    ui.fill_rect(0, 8, 4, 46, "#00bcd4", radius=2),
+], background="#1500bcd4", footer_height=0)
+
+# Highlight a message bubble (footer_height=1..256 reserves space below the bubble)
+msg_mark = ui.decorate_message(message, [
+    ui.text(-58, 16, "★ match", "#ff9800", size=11),
+], background="#22ff9800")
+
+# Hide specific chats from the chat list and folders (search still finds them)
+hidden = ui.hide_chats([chat])
+```
+
+## Compose Field & SDK 4 Editor API
+
+Basic compose helpers:
+- `await ui.compose_text()`, `await ui.compose_state()` (`{text, cursor, selection_start, selection_end}`)
+- `ui.set_compose_text(text)`, `ui.insert_compose_text(text)`, `ui.replace_compose_text(start, end, text, select=False)`
+- `ui.on_compose_change(callback)` (fires only on user edits)
+
+Snapshot-safe SDK 4 editor APIs <Badge text="SDK 4" variant="tip" /> (verify revision & selection atomically):
+- `snap = await ui.editor_snapshot(chat, kind="message" | "album")`
+- `await ui.set_draft(snap, text, tags=())`, `await ui.suggest_draft(snap, text)`
+- `await ui.editor_reply(snap, message_id=None)`, `await ui.editor_edit(snap, message_id)`
+- `await ui.choose_attachments(snap)`, `await ui.reorder_attachments(snap, order)`, `await ui.set_attachment_caption(snap, index, caption)`
+
+## Low-Level Qt Access (`desktop.native`)
+
+<Aside type="caution">
+  Qt class names, signals, and slots are internal Telegram/Qt implementation details and may change between Telegram Desktop versions. Prefer `desktop.ui` whenever possible.
+</Aside>
+
+- `await ui.widget_tree(depth=8, root=None)` / `await ui.widget_at_cursor()`
+- `await ui.get_property(widget, name)` / `ui.set_property(widget, name, value)`
+- `ui.hide_widgets(**selector)` / `ui.on_widget_click(callback, replace=False, **selector)`
+- `native.on_window(callback)` — shown/hidden events for windows, dialogs, and popups
+- `native.connect(widget, signal, callback)` — connect to any Qt signal (e.g. `"windowTitleChanged"`)
+- `await native.methods(widget)` / `await native.invoke(widget, name, *args)`
