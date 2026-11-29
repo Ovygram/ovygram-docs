@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Create, import, run, and debug your first Ovygram Desktop SDK 4 plugin in 5 minutes.
+description: Create, import, run, and debug your first Ovygram Desktop SDK 5 plugin in 5 minutes.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -29,14 +29,14 @@ Ovygram plugins are written in **Python 3.13** and run in a dedicated plugin hos
        "ru": "Добавляет пункт в главное меню с нативным диалогом приветствия.",
    }
    __platform__ = "desktop"
-   __desktop_sdk__ = 4
+   __desktop_sdk__ = 5
    __requirements__ = []
 
 
    class HelloPlugin(BasePlugin):
        TRANSLATIONS = {
-           "en": {"menu": "Say hello", "title": "Hello", "body": "Hello from Ovygram SDK 4!"},
-           "ru": {"menu": "Поздороваться", "title": "Привет", "body": "Привет из Ovygram SDK 4!"},
+           "en": {"menu": "Say hello", "title": "Hello", "body": "Hello from Ovygram SDK 5!"},
+           "ru": {"menu": "Поздороваться", "title": "Привет", "body": "Привет из Ovygram SDK 5!"},
        }
 
        def on_plugin_load(self):
@@ -74,4 +74,4 @@ Ovygram plugins are written in **Python 3.13** and run in a dedicated plugin hos
 
 - [Packaging & Dependencies](/ovygram-docs/getting-started/packaging/) — multi-file `.ovyzip` archives, metadata rules, PyPI wheels, and porting Android plugins.
 - [Lifecycle, Settings & Async](/ovygram-docs/sdk/lifecycle-settings/) — `BasePlugin`, declarative settings, and background tasks.
-- [32 Working Examples](/ovygram-docs/examples/) — practical plugins and SDK capability demos.
+- [31 Working Examples](/ovygram-docs/examples/) — practical plugins and SDK capability demos.

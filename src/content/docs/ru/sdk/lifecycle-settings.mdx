@@ -103,14 +103,14 @@ def on_plugin_load(self):
 
 ## Проверка возможностей (`desktop.supports`)
 
-Проверяйте наличие API в текущей сборке Ovygram перед вызовом опциональных функций SDK 4:
+Проверяйте наличие API в текущей сборке Ovygram перед вызовом опциональных функций SDK 5:
 
 ```python
 import desktop
 
 if desktop.supports("actions.register"):
     ...
-if desktop.supports("ui.get_style_palette"):
+if desktop.supports("ui.Toggle"):
     ...
 ```
 

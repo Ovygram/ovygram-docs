@@ -1,6 +1,6 @@
 ---
 title: Поверхности и виджеты
-description: Нативные диалоги, окна, страницы основной колонки, полосы чата, карточки, кнопки, ползунки и холсты в desktop.ui.
+description: Нативные диалоги, окна, страницы основной колонки, полосы чата, карточки, кнопки без рамок, тумблеры, индикаторы, ползунки, холсты и офлайн WebView в desktop.ui.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
@@ -12,16 +12,17 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 | Поверхность | Где отображается |
 | --- | --- |
 | `ui.Dialog(content, title="", width=0, height=0, on_close=None, *, footer_action=None)` | Модальное окно Telegram с прокручиваемым телом и штатной кнопкой закрытия/отмены. Сокращение: `ui.show_dialog(...)`. |
-| `ui.Window(content, title="", width=420, height=480, on_close=None, *, max_content_width=None)` | Отдельное окно с автоматической прокруткой. |
-| `ui.Section(content, title="", on_close=None, *, max_content_width=None)` | Страница в основной колонке Telegram (участвует в истории кнопки «Назад»). |
+| `ui.Window(content, title="", width=420, height=480, on_close=None, *, max_content_width=None)` | Отдельное окно с автоматической прокруткой. Поддерживает `ui.WebView`. |
+| `ui.Section(content, title="", on_close=None, *, max_content_width=None)` | Страница в основной колонке Telegram (участвует в истории кнопки «Назад»). Поддерживает `ui.WebView`. |
 | `ui.ChatBar(chat, content, on_close=None)` | Полоса над сообщениями конкретного чата. |
 | `ui.Insert(target, content, *, position="inside", on_close=None)` | <Badge text="SDK 4" variant="tip" /> Встраивание дерева виджетов в живой нативный виджет (`"inside"`, `"before"`, `"after"`). |
 | `ui.Overlay(target, canvas, on_close=None)` | Холст поверх любого нативного виджета (клики проходят сквозь него, если у `Canvas` нет `on_click`). |
 
 Общие методы поверхностей:
 - `.show()` — показать поверхность и вернуть `self`.
-- `.update(node, **props)` — обновить `text`, `value`, `tone`, `enabled`, `visible`, `selected`, `detail`, `colors`, `radius`, `color` или `commands`. Программные обновления не вызывают `on_change` / `on_toggle`.
+- `.update(node, **props)` — обновить `text`, `value`, `tone`, `enabled`, `visible`, `selected`, `detail`, `colors`, `radius`, `color`, `background`, `bordered`, `commands` или `html` на месте. Программные обновления не вызывают `on_change` / `on_toggle`.
 - `.draw(canvas, commands)` — перерисовать `Canvas`.
+- `.post_message(webview, payload)` — <Badge text="SDK 5" variant="tip" /> отправить JSON-сообщение во встроенный `WebView`.
 - `.close()` — закрыть поверхность (дальнейший `.update()` бросит `ui.ObjectDestroyed`).
 
 <Aside type="tip">
@@ -32,47 +33,63 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 
 | Виджет | Основные параметры |
 | --- | --- |
-| `ui.Column(*children, gap=None, visible=None)` | Вертикальный контейнер; `gap` от `0` до `48`. |
-| `ui.Card(*children, gap=None, visible=None, background=None)` | Карточка с отступами и фоном текущей темы (`background="#RRGGBB"` опционально). |
-| `ui.Row(*children, align="center", spacing=8, wrap=False)` | Горизонтальный ряд; `align` — `"top" \| "center" \| "bottom"`, перенос строк через `wrap=True`. |
+| `ui.Column(*children, gap=None, visible=None, enabled=None)` | Вертикальный контейнер; `gap` от `0` до `48`, поддержка `enabled`. |
+| `ui.Card(*children, gap=None, visible=None, enabled=None, background=None, padding=None, radius=None, bordered=False)` | Карточка с отступами и фоном текущей темы (`padding` `0`–`32`, `radius` `0`–`24`, опциональная тонкая рамка `bordered=True`). |
+| `ui.Row(*children, align="center", spacing=8, wrap=False, visible=None, enabled=None)` | Горизонтальный ряд; `align` — `"top" \| "center" \| "bottom"`, перенос строк через `wrap=True`. |
 | `ui.Divider()` | Тонкий разделитель в цветах темы. |
+| `ui.Dot(tone="positive", size=7, color=None)` | <Badge text="SDK 5" variant="tip" /> Круглый индикатор статуса (`size` `4`–`24`; `tone` — `"normal" \| "muted" \| "accent" \| "positive" \| "attention" \| "warning"`). |
 | `ui.Spacer(height, width=None, stretch=None)` | Отступ или растягивающийся заполнитель (`Spacer(0, stretch=1)`). |
-| `ui.Text(text, align="left", *, tone="normal", bold=False, color=None)` | `tone` — `"normal" \| "muted" \| "accent" \| "positive" \| "attention"`; опциональный HEX `color`. |
-| `ui.Button(text, on_click=None, *, enabled=True, tooltip="", variant="primary", visible=None, detail="", selected=False, palette="theme", colors=None, radius=None)` | Нативная кнопка с ролями оформления. |
+| `ui.Text(text, align="left", *, tone="normal", bold=False, color=None, size="body", mono=False, selectable=False)` | `tone` — `"normal" \| "muted" \| "accent" \| "positive" \| "attention"`; `size` — `"caption" \| "body" \| "subtitle" \| "title"`; опциональные `mono`, `selectable` и HEX `color`. |
+| `ui.Button(text, on_click=None, *, enabled=True, tooltip="", variant="primary", visible=None, detail="", selected=False, colors=None, radius=None)` | Нативная кнопка Telegram без рамок (см. 13 вариантов ниже). |
 | `ui.Input(text="", placeholder="", on_change=None, *, search=False)` | Поле ввода (`search=True` включает стиль поиска). |
-| `ui.Switch(text, value=False, on_toggle=None)` | Нативный переключатель. |
+| `ui.Switch(text, value=False, on_toggle=None, *, style="checkbox")` | Нативный чекбокс (`style="checkbox"`) или круглый тумблер (`style="toggle"`). |
+| `ui.Toggle(text="", value=False, on_toggle=None)` | <Badge text="SDK 5" variant="tip" /> Сокращение для `Switch(..., style="toggle")`. С текстом рисует строку настроек Telegram с тумблером справа; без текста — компактный круглый тумблер. |
 | `ui.Slider(value=0, on_change=None, *, minimum=0, maximum=255, label="")` | Нативный целочисленный ползунок. |
 | `ui.Progress(value=0.0)` | Тонкая шкала прогресса от `0.0` до `1.0`. |
 | `ui.Image(path, height=0)` | Отображение локального изображения. |
 | `ui.Canvas(height, commands=(), on_click=None)` | Холст для 2D-отрисовки (`on_click(x, y)`). |
+| `ui.WebView(html="", height=320, on_message=None)` | <Badge text="SDK 5" variant="tip" /> Опциональный изолированный офлайн-HTML (только в `Section` и `Window`, до 2 МБ). |
 
-Внутри `Row` любой узел принимает `width` (пиксели или `"fit"`) и `stretch` (`0`–`100`).
+Внутри `Row` любой узел принимает `width` (пиксели или `"fit"` — работает в том числе для вложенных `Row`, `Column`, `Card`, `Choice`, `Toggle` и `Dot`) и `stretch` (`0`–`100`).
 
-### Варианты кнопок и локальные цвета
+### Нативные варианты кнопок <Badge text="SDK 5" variant="tip" />
 
-Основные значения `variant`:
-- `"primary"`, `"secondary"`, `"subtle"`, `"danger"`, `"trash"`, `"chip"`, `"code"`, `"link"`, `"choice"` (с `detail` и `selected=True`), `"settings_row"`, `"dialog"`, `"dialog_danger"`, `"cancel"`.
+Все 13 вариантов `variant` оформлены **без рамок** и автоматически наследуют цвета активной тёмной или светлой темы Telegram:
 
-Локальные переопределения работают в обеих темах и не трогают глобальную палитру Telegram:
+| `variant` | Назначение и внешний вид |
+| --- | --- |
+| `"primary"` | Основное акцентное действие (сплошная заливка, белый текст; не более одной на экран) |
+| `"tonal"` | Мягкая нейтральная кнопка (лёгкая тонированная заливка, обычный текст) |
+| `"tonal_accent"` | Мягкая акцентная кнопка (полупрозрачная акцентная заливка и акцентный текст) |
+| `"text"` | Прозрачная акцентная текстовая кнопка с мягкой подсветкой при наведении |
+| `"text_muted"` | Прозрачная приглушённая текстовая кнопка для второстепенных действий |
+| `"text_danger"` | Прозрачная красная текстовая кнопка для опасных действий |
+| `"danger"` | Мягкая красная тонированная кнопка для удаления или сброса |
+| `"action_row"` | Кликабельная строка на всю ширину: подпись слева, акцентное действие `detail="..."` справа |
+| `"link"` | Кликабельная строка на всю ширину со стрелкой `›` справа |
+| `"choice"` | Кнопка выбора / вкладка (`selected=True/False`, опциональный `detail`) |
+| `"chip"` | Компактная капсульная плашка-тег |
+| `"code"` | Моноширинная кнопка для копирования команд, адресов и токенов |
+| `"settings_row"` | Нативная строка для встраивания напрямую в экран настроек Telegram |
+
+При необходимости можно локально задать `colors={...}` и `radius=0..64`:
 
 ```python
 ui.Button(
-    "Своё действие",
+    "Скопировать токен",
     on_click=self.on_click,
-    variant="secondary",
-    colors={
-        "text": "#86A7C5",
-        "background": "#293C4A",
-        "border": "#507B9C",
-        "hover_text": "#FFFFFF",
-        "hover_background": "#355064",
-        "ripple": "#4A6D88",
-    },
-    radius=10,  # 0..64 логических пикселей
+    variant="tonal_accent",
+    radius=8,  # 0..64 логических пикселей
 )
 ```
 
-Текущий каталог стилей клиента доступен через `await ui.get_style_palette()` (проверяйте `desktop.supports("ui.get_style_palette")`). Полный интерактивный пример — [`palette_lab.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/palette_lab.ovyplugin).
+### Офлайн `ui.WebView` <Badge text="SDK 5" variant="tip" />
+
+`ui.WebView(html="", height=320, on_message=None)` доступен внутри `ui.Section` и `ui.Window` для сложных графиков, канбанов и визуальных редакторов:
+
+- Работает со строгим офлайн-CSP (`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;`) — сеть и внешние переходы заблокированы.
+- Автоматически передаёт и обновляет при смене темы CSS-переменные `:root`: `--tg-bg`, `--tg-surface`, `--tg-elevated`, `--tg-text`, `--tg-muted`, `--tg-accent`, `--tg-green`, `--tg-red`, `--tg-divider`.
+- Двусторонний мост JS ↔ Python: `window.ovygram.postMessage(payload)` вызывает `on_message(payload)`, а `surface.post_message(webview, payload)` передаёт данные в `window.ovygram.onMessage(fn)`.
 
 ### Команды рисования `Canvas`
 

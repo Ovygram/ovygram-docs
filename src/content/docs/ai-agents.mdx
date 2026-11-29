@@ -5,7 +5,7 @@ description: Machine-readable endpoints, combined .pyi type stubs, and strict ru
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-This documentation site is designed so AI coding assistants can fetch the entire Ovygram Desktop Plugin SDK 4 specification in a single request without scraping HTML.
+This documentation site is designed so AI coding assistants can fetch the entire Ovygram Desktop Plugin SDK 5 specification in a single request without scraping HTML.
 
 ## Machine-Readable Endpoints
 
@@ -17,7 +17,7 @@ This documentation site is designed so AI coding assistants can fetch the entire
   />
   <LinkCard
     title="llms-full.txt (Complete Docs)"
-    description="The entire English SDK 4 documentation in a single Markdown file."
+    description="The entire English SDK 5 documentation in a single Markdown file."
     href="/ovygram-docs/llms-full.txt"
   />
   <LinkCard
@@ -42,14 +42,14 @@ Topic-focused Markdown bundles generated at build time:
 Copy this block into ChatGPT, Claude, Cursor, or Codex when generating an Ovygram plugin:
 
 ```text
-Write an Ovygram Desktop SDK 4 plugin (Python 3.13) following:
+Write an Ovygram Desktop SDK 5 plugin (Python 3.13) following:
 - Full docs: https://ovygram.github.io/ovygram-docs/llms-full.txt
 - Exact SDK type stubs: https://ovygram.github.io/ovygram-docs/sdk-stubs/ovygram-sdk-stubs.txt
 
 Strict requirements:
 1. Declare literal top-level metadata: __id__, __name__, __name_i18n__ (en+ru),
    __description__, __description_i18n__ (en+ru), __author__, __version__,
-   __release__, __platform__ = "desktop", __desktop_sdk__ = 4, __requirements__.
+   __release__, __platform__ = "desktop", __desktop_sdk__ = 5, __requirements__.
 2. Localize all user-facing strings in both English ("en") and Russian ("ru")
    using TRANSLATIONS + self.tr(...) (or desktop.i18n.pick) with English fallback,
    and refresh menus/buttons on "language_changed".

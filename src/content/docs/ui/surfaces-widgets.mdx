@@ -1,6 +1,6 @@
 ---
 title: Surfaces & Widgets
-description: Build native Telegram dialogs, windows, main-column sections, chat bars, cards, buttons, sliders, and canvases with desktop.ui.
+description: Build native Telegram dialogs, windows, main-column sections, chat bars, cards, borderless buttons, toggles, dots, sliders, canvases, and offline WebViews with desktop.ui.
 ---
 
 import { Aside, Badge } from '@astrojs/starlight/components';
@@ -12,16 +12,17 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 | Surface | Placement |
 | --- | --- |
 | `ui.Dialog(content, title="", width=0, height=0, on_close=None, *, footer_action=None)` | Modal Telegram dialog with scrollable body and native Close/Cancel button. Shorthand: `ui.show_dialog(...)`. |
-| `ui.Window(content, title="", width=420, height=480, on_close=None, *, max_content_width=None)` | Standalone resizable window with automatic scrolling. |
-| `ui.Section(content, title="", on_close=None, *, max_content_width=None)` | Full page in Telegram's main column (participates in Back navigation history). |
+| `ui.Window(content, title="", width=420, height=480, on_close=None, *, max_content_width=None)` | Standalone resizable window with automatic scrolling. Supports `ui.WebView`. |
+| `ui.Section(content, title="", on_close=None, *, max_content_width=None)` | Full page in Telegram's main column (participates in Back navigation history). Supports `ui.WebView`. |
 | `ui.ChatBar(chat, content, on_close=None)` | Bar pinned above messages of a specific chat. |
 | `ui.Insert(target, content, *, position="inside", on_close=None)` | <Badge text="SDK 4" variant="tip" /> Embed a widget tree into a live native widget (`"inside"`, `"before"`, `"after"`). |
 | `ui.Overlay(target, canvas, on_close=None)` | Click-through (unless `Canvas` has `on_click`) canvas overlaid on any native widget. |
 
 Every surface supports:
 - `.show()` — displays the surface and returns `self`.
-- `.update(node, **props)` — updates `text`, `value`, `tone`, `enabled`, `visible`, `selected`, `detail`, `colors`, `radius`, `color`, or `commands` in place. Programmatic updates never loop back into `on_change` / `on_toggle`.
+- `.update(node, **props)` — updates `text`, `value`, `tone`, `enabled`, `visible`, `selected`, `detail`, `colors`, `radius`, `color`, `background`, `bordered`, `commands`, or `html` in place. Programmatic updates never loop back into `on_change` / `on_toggle`.
 - `.draw(canvas, commands)` — redraws a `Canvas`.
+- `.post_message(webview, payload)` — <Badge text="SDK 5" variant="tip" /> sends a JSON-serializable payload to an embedded `WebView`.
 - `.close()` — closes the surface (subsequent `.update()` raises `ui.ObjectDestroyed`).
 
 <Aside type="tip">
@@ -32,47 +33,63 @@ Every surface supports:
 
 | Widget | Key Arguments |
 | --- | --- |
-| `ui.Column(*children, gap=None, visible=None)` | Vertical stack; optional `gap` (`0`–`48`). |
-| `ui.Card(*children, gap=None, visible=None, background=None)` | Padded themed container card (`background="#RRGGBB"` optional). |
-| `ui.Row(*children, align="center", spacing=8, wrap=False)` | Horizontal row; `align` in `"top" \| "center" \| "bottom"`, optional line wrapping. |
+| `ui.Column(*children, gap=None, visible=None, enabled=None)` | Vertical stack; optional `gap` (`0`–`48`) and container `enabled`. |
+| `ui.Card(*children, gap=None, visible=None, enabled=None, background=None, padding=None, radius=None, bordered=False)` | Padded themed container card (`padding` `0`–`32`, `radius` `0`–`24`, optional subtle 1 px `bordered=True`). |
+| `ui.Row(*children, align="center", spacing=8, wrap=False, visible=None, enabled=None)` | Horizontal row; `align` in `"top" \| "center" \| "bottom"`, optional line wrapping. |
 | `ui.Divider()` | Thin themed horizontal separator. |
+| `ui.Dot(tone="positive", size=7, color=None)` | <Badge text="SDK 5" variant="tip" /> Circular status indicator (`size` `4`–`24`; `tone` in `"normal" \| "muted" \| "accent" \| "positive" \| "attention" \| "warning"`). |
 | `ui.Spacer(height, width=None, stretch=None)` | Spacing or flexible fill (`Spacer(0, stretch=1)`). |
-| `ui.Text(text, align="left", *, tone="normal", bold=False, color=None)` | `tone` in `"normal" \| "muted" \| "accent" \| "positive" \| "attention"`; optional HEX `color`. |
-| `ui.Button(text, on_click=None, *, enabled=True, tooltip="", variant="primary", visible=None, detail="", selected=False, palette="theme", colors=None, radius=None)` | Native styled button (see variants below). |
+| `ui.Text(text, align="left", *, tone="normal", bold=False, color=None, size="body", mono=False, selectable=False)` | `tone` in `"normal" \| "muted" \| "accent" \| "positive" \| "attention"`; `size` in `"caption" \| "body" \| "subtitle" \| "title"`; optional `mono`, `selectable`, and HEX `color`. |
+| `ui.Button(text, on_click=None, *, enabled=True, tooltip="", variant="primary", visible=None, detail="", selected=False, colors=None, radius=None)` | Borderless Telegram-native button (see the 13 variants below). |
 | `ui.Input(text="", placeholder="", on_change=None, *, search=False)` | Text input (`search=True` enables search styling). |
-| `ui.Switch(text, value=False, on_toggle=None)` | Native toggle switch. |
+| `ui.Switch(text, value=False, on_toggle=None, *, style="checkbox")` | Native checkbox (`style="checkbox"`) or round Telegram toggle (`style="toggle"`). |
+| `ui.Toggle(text="", value=False, on_toggle=None)` | <Badge text="SDK 5" variant="tip" /> Shorthand for `Switch(..., style="toggle")`. With `text`, renders a Telegram Settings row with a round toggle on the right; with empty `text`, renders a compact round toggle. |
 | `ui.Slider(value=0, on_change=None, *, minimum=0, maximum=255, label="")` | Native integer slider. |
 | `ui.Progress(value=0.0)` | Thin progress bar (`0.0` to `1.0`). |
 | `ui.Image(path, height=0)` | Displays a local image file. |
 | `ui.Canvas(height, commands=(), on_click=None)` | Custom 2D drawing surface (`on_click(x, y)`). |
+| `ui.WebView(html="", height=320, on_message=None)` | <Badge text="SDK 5" variant="tip" /> Optional isolated offline HTML view (allowed only in `Section` and `Window`, up to 2 MB). |
 
-Inside `Row`, every node accepts `width` (pixel integer or `"fit"`) and `stretch` (`0`–`100`).
+Inside `Row`, every node accepts `width` (pixel integer or `"fit"` — supported on nested `Row`, `Column`, `Card`, `Choice`, `Toggle`, and `Dot`) and `stretch` (`0`–`100`).
 
-### Button Variants & Local Styling
+### Native Button Variants <Badge text="SDK 5" variant="tip" />
 
-Common SDK button `variant` values:
-- `"primary"`, `"secondary"`, `"subtle"`, `"danger"`, `"trash"`, `"chip"`, `"code"`, `"link"`, `"choice"` (with `detail` and `selected=True`), `"settings_row"`, `"dialog"`, `"dialog_danger"`, `"cancel"`.
+All 13 SDK button `variant` roles are **borderless by default** and derive their colors automatically from the active Telegram theme (dark and light):
 
-Per-button local overrides work in both dark and light themes without altering Telegram's global palette:
+| Variant | Role & Appearance |
+| --- | --- |
+| `"primary"` | Solid accent fill, white text — primary action (at most one per screen/dialog) |
+| `"tonal"` | Soft neutral tinted fill (~6% foreground), regular text |
+| `"tonal_accent"` | Soft accent tinted fill (~14% accent), accent text |
+| `"text"` | Transparent accent text button with soft accent hover tint |
+| `"text_muted"` | Transparent muted text button for secondary inline actions |
+| `"text_danger"` | Transparent red text button for destructive inline actions |
+| `"danger"` | Soft red tinted button for destructive actions |
+| `"action_row"` | Full-width clickable row: left label + right accent `detail="..."` |
+| `"link"` | Full-width clickable row with trailing chevron `›` |
+| `"choice"` | Selectable tab / option button (`selected=True/False`, optional `detail`) |
+| `"chip"` | Compact pill tag/chip |
+| `"code"` | Monospace button for copying commands, addresses, or tokens |
+| `"settings_row"` | Native row for embedding directly into Telegram Settings |
+
+Per-button local overrides remain available when needed:
 
 ```python
 ui.Button(
-    "Custom Action",
+    "Copy token",
     on_click=self.on_click,
-    variant="secondary",
-    colors={
-        "text": "#86A7C5",
-        "background": "#293C4A",
-        "border": "#507B9C",
-        "hover_text": "#FFFFFF",
-        "hover_background": "#355064",
-        "ripple": "#4A6D88",
-    },
-    radius=10,  # 0..64 logical pixels
+    variant="tonal_accent",
+    radius=8,  # 0..64 logical pixels
 )
 ```
 
-Read the active client style catalog asynchronously with `await ui.get_style_palette()` (check `desktop.supports("ui.get_style_palette")` first). See [`palette_lab.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/palette_lab.ovyplugin) for a complete interactive style inspector.
+### Offline `ui.WebView` <Badge text="SDK 5" variant="tip" />
+
+Use `ui.WebView(html="", height=320, on_message=None)` inside `ui.Section` or `ui.Window` when you need rich visualizations (charts, kanban boards, custom editors) that go beyond declarative widgets:
+
+- Enforces a strict offline CSP (`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;`) and blocks external navigation.
+- Automatically injects and live-updates Telegram theme CSS variables on `:root`: `--tg-bg`, `--tg-surface`, `--tg-elevated`, `--tg-text`, `--tg-muted`, `--tg-accent`, `--tg-green`, `--tg-red`, `--tg-divider`.
+- Bidirectional JS ↔ Python bridge: `window.ovygram.postMessage(payload)` triggers `on_message(payload)`, and `surface.post_message(webview, payload)` invokes `window.ovygram.onMessage(fn)`.
 
 ### Canvas Drawing Commands
 
@@ -89,7 +106,7 @@ Colors accept `#RRGGBB` or `#AARRGGBB`. Negative `x` or `y` coordinates measure 
 
 ```python
 def show_dialog(self):
-    counter = ui.Text(self.tr("clicks", count=self.clicks), bold=True)
+    counter = ui.Text(self.tr("clicks", count=self.clicks), size="subtitle", bold=True)
 
     def increment():
         self.clicks += 1
@@ -97,7 +114,14 @@ def show_dialog(self):
 
     dialog = ui.show_dialog(
         ui.Column(
-            ui.Card(counter, ui.Divider(), ui.Text(self.tr("hint"), tone="muted"), gap=6),
+            ui.Card(
+                ui.Row(ui.Dot(tone="positive"), counter, align="center", spacing=8),
+                ui.Divider(),
+                ui.Text(self.tr("hint"), tone="muted", size="caption"),
+                gap=6,
+                padding=14,
+                radius=12,
+            ),
             gap=8,
         ),
         title=self.tr("title"),
