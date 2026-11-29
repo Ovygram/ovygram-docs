@@ -5,7 +5,7 @@ description: Машиночитаемые файлы документации, �
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-Эта документация собрана так, чтобы ИИ-ассистенты могли прочитать весь **Ovygram Desktop Plugin SDK 4** одним запросом без парсинга HTML.
+Эта документация собрана так, чтобы ИИ-ассистенты могли прочитать весь **Ovygram Desktop Plugin SDK 5** одним запросом без парсинга HTML.
 
 ## Машиночитаемые точки входа
 
@@ -17,7 +17,7 @@ import { LinkCard, CardGrid } from '@astrojs/starlight/components';
   />
   <LinkCard
     title="llms-full.txt (Вся документация)"
-    description="Полная документация SDK 4 одним Markdown-файлом."
+    description="Полная документация SDK 5 одним Markdown-файлом."
     href="/ovygram-docs/llms-full.txt"
   />
   <LinkCard
@@ -42,14 +42,14 @@ import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 Скопируйте этот блок в ChatGPT, Claude, Cursor или Codex, когда пишете плагин для Ovygram:
 
 ```text
-Напиши плагин для Ovygram Desktop SDK 4 (Python 3.13), опираясь на:
+Напиши плагин для Ovygram Desktop SDK 5 (Python 3.13), опираясь на:
 - Полную документацию: https://ovygram.github.io/ovygram-docs/llms-full.txt
 - Точные типы SDK (.pyi): https://ovygram.github.io/ovygram-docs/sdk-stubs/ovygram-sdk-stubs.txt
 
 Обязательные требования:
 1. Задай литеральные метатеги на верхнем уровне: __id__, __name__, __name_i18n__ (en+ru),
    __description__, __description_i18n__ (en+ru), __author__, __version__,
-   __release__, __platform__ = "desktop", __desktop_sdk__ = 4, __requirements__.
+   __release__, __platform__ = "desktop", __desktop_sdk__ = 5, __requirements__.
 2. Локализуй все пользовательские строки на английский ("en") и русский ("ru")
    через TRANSLATIONS + self.tr(...) (или desktop.i18n.pick) с английским fallback
    и обновляй меню/кнопки по событию "language_changed".

@@ -103,14 +103,14 @@ def on_plugin_load(self):
 
 ## Runtime Capability Checks (`desktop.supports`)
 
-Check whether the running Ovygram build publishes an SDK symbol before calling optional or newer SDK 4 APIs:
+Check whether the running Ovygram build publishes an SDK symbol before calling optional or newer SDK 5 APIs:
 
 ```python
 import desktop
 
 if desktop.supports("actions.register"):
     ...
-if desktop.supports("ui.get_style_palette"):
+if desktop.supports("ui.Toggle"):
     ...
 ```
 

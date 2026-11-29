@@ -14,7 +14,7 @@ export default defineConfig({
 				ru: 'Ovygram Plugin SDK',
 			},
 			description:
-				'Official documentation for Ovygram Desktop Plugin SDK 4 — Python 3.13 plugins for Telegram Desktop.',
+				'Official documentation for Ovygram Desktop Plugin SDK 5 — Python 3.13 plugins for Telegram Desktop.',
 			defaultLocale: 'root',
 			locales: {
 				root: {
@@ -41,14 +41,14 @@ export default defineConfig({
 				starlightLlmsTxt({
 					projectName: 'Ovygram Desktop Plugin SDK',
 					description:
-						'Ovygram Desktop Plugin SDK 4 lets developers build Python 3.13 plugins (.ovyplugin / .ovyzip) for Ovygram (a Telegram Desktop client) with native Qt UI widgets, Telegram TL API access, message/RPC hooks, commands, actions, media helpers, and EN/RU localization.',
+						'Ovygram Desktop Plugin SDK 5 lets developers build Python 3.13 plugins (.ovyplugin / .ovyzip) for Ovygram (a Telegram Desktop client) with native borderless Telegram Qt UI widgets, optional offline WebView, Telegram TL API access, message/RPC hooks, commands, actions, media helpers, and EN/RU localization.',
 					details: [
 						'Key rules when writing Ovygram Desktop plugins:',
-						'- Always declare literal module-level metadata: __id__, __name__, __description__, __author__, __version__, __release__, __platform__ = "desktop", __desktop_sdk__ = 4, and __requirements__ = [].',
+						'- Always declare literal module-level metadata: __id__, __name__, __description__, __author__, __version__, __release__, __platform__ = "desktop", __desktop_sdk__ = 5, and __requirements__ = [].',
 						'- Always localize user-facing strings in both English and Russian using __name_i18n__, __description_i18n__, and self.tr(...) / desktop.i18n (with English fallback).',
 						'- Never block the UI thread: keep hooks (before_send, before_rpc, after_rpc, before_updates) fast and synchronous; run network, disk, and long tasks in async def or desktop_utils.run_in_background.',
 						'- Never use Android/Java/Xposed APIs; use desktop.client, desktop.tl, desktop.ui, desktop.media, desktop.commands, desktop.actions, desktop.lists, desktop.search, desktop.notifications, desktop.components, and desktop.i18n.',
-						'- Use native Telegram UI components via desktop.ui and at most one primary action per dialog (Dialog(..., footer_action=...)).',
+						'- Use native borderless Telegram UI components via desktop.ui (primary, tonal, tonal_accent, text, text_muted, text_danger, danger, action_row, link, choice, chip, code, settings_row; ui.Toggle; ui.Dot) and at most one primary action per dialog (Dialog(..., footer_action=...)).',
 					].join('\n'),
 					promote: [
 						'index*',
@@ -79,9 +79,9 @@ export default defineConfig({
 					],
 					optionalLinks: [
 						{
-							label: '32 Working Example Plugins',
+							label: '31 Working Example Plugins',
 							url: 'https://github.com/Ovygram/Ovygram/tree/main/tools/ovygram/examples',
-							description: 'Complete SDK 4 examples with EN/RU localization.',
+							description: 'Complete SDK 5 examples with EN/RU localization.',
 						},
 						{
 							label: 'Multi-File Plugin Template (.ovyzip)',

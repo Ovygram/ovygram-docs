@@ -27,7 +27,7 @@ Ovygram поддерживает два основных формата паке
 | `__version__` | Да | До 15 символов, числа через точку, буквенный суффикс только после точки (`1`, `1.2`, `1.2b`, `1.2.3rc1`). |
 | `__release__` | Для модерации | `True` (публикация в репозитории) или `False` (локальный/непубличный). При локальном импорте по умолчанию `False`; для модерации обязателен явно. |
 | `__platform__` | Да | Должен быть `"desktop"`. |
-| `__desktop_sdk__` | Да | Целое число от `1` до `4`. Для актуального SDK 4 и локализации указывайте `4`. |
+| `__desktop_sdk__` | Да | Целое число от `1` до `5`. Для актуального SDK 5, нативного UI и локализации указывайте `5`. |
 | `__requirements__` | Опционально | Список до 32 зависимостей с PyPI (по 200 символов). |
 
 Точка входа должна объявлять ровно один класс-наследник `base_plugin.BasePlugin`.
@@ -88,9 +88,9 @@ pip download --only-binary=:all: --python-version 3.13 --platform manylinux2014_
 
 Ovygram сохраняет привычный контракт (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), но это **Telegram Desktop** — без Java, Android API и эмуляции Xposed.
 
-| Android-плагин | Ovygram Desktop SDK 4 |
+| Android-плагин | Ovygram Desktop SDK 5 |
 | --- | --- |
-| Метаданные Android | Добавьте `__platform__ = "desktop"`, `__desktop_sdk__ = 4`, `__release__`, `__name_i18n__` / `__description_i18n__` |
+| Метаданные Android | Добавьте `__platform__ = "desktop"`, `__desktop_sdk__ = 5`, `__release__`, `__name_i18n__` / `__description_i18n__` |
 | Колбэки `TLRPC.TL_*` | `await desktop.client.rpc(account, desktop.tl.messages.getHistory(...))` |
 | Отправка сообщений/файлов | `await desktop.client.send_message(chat, text)` / `await desktop.media.send_file(...)` |
 | Хуки | `self.add_hook("before_send" \| "before_rpc" \| "after_rpc" \| "before_updates", cb)` |
