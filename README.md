@@ -1,6 +1,6 @@
 # Ovygram Plugin SDK Documentation
 
-Official documentation portal for **Ovygram Desktop Plugin SDK 4**, built with
+Official documentation portal for **Ovygram Desktop Plugin SDK 6**, built with
 [Astro Starlight](https://starlight.astro.build/) and published on GitHub Pages.
 
 - **Docs (EN):** https://ovygram.github.io/ovygram-docs/

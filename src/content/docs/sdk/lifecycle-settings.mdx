@@ -21,6 +21,7 @@ from file_utils import get_plugin_data_dir
 | `on_plugin_load(self)` | UI thread | Initialize state, register hooks, menus, commands, timers, and UI. |
 | `on_plugin_unload(self)` | UI thread | Optional cleanup hook; SDK registrations are also removed automatically. |
 | `create_settings(self)` | UI thread | Return a list of `ui.settings` controls rendered on the plugin's settings page. |
+| `on_settings_changed(self, key, value)` | Plugin host | React after a field is saved and for each field changed by a reset. An `async def` callback is supported. |
 | `get_setting(key, default=None)` | Any | Read a plugin-wide persistent setting (JSON-serializable). |
 | `set_setting(key, value)` | UI thread | Persist a plugin-wide setting for this `installation_id`. |
 | `get_account_setting(account_id, key, default=None)` | Any | Read a setting scoped to one Telegram account. |
@@ -34,18 +35,20 @@ from file_utils import get_plugin_data_dir
 
 ## Declarative Settings (`ui.settings`)
 
-Return controls from `create_settings()`. Editable values (`Switch`, `Input`, `Selector`) show a **Save settings** button and persist across updates and rollbacks. `Button` and `Link` invoke callbacks directly (sync or `async def`).
+Return controls from `create_settings()`. Switches and selectors save on change. Text fields save on Enter or when focus leaves the field. Pass `save_on="button"` to require an explicit save for a text field. `Button` and `Link` invoke callbacks directly (sync or `async def`).
 
 ```python
-from ui.settings import Button, Header, Input, Link, Selector, Switch
+from ui.settings import Button, Header, Input, Link, PopupSelector, Switch
 
 class MyPlugin(BasePlugin):
     def create_settings(self):
         return [
             Header(self.tr("connection")),
             Switch("enabled", self.tr("enabled"), True),
-            Input("endpoint", self.tr("endpoint"), "https://example.com"),
-            Selector("mode", self.tr("mode"), ["Fast", "Balanced"], 0),
+            Input("endpoint", self.tr("endpoint"), "https://example.com", save_on="button"),
+            PopupSelector("mode", self.tr("mode"),
+                          [("fast", self.tr("fast")), ("balanced", self.tr("balanced"))],
+                          default="balanced"),
             Button("test", self.tr("test_btn"), self.test_connection),
             Link("dashboard", self.tr("open_page"), self.open_dashboard,
                  description=self.tr("open_desc")),
@@ -54,10 +57,19 @@ class MyPlugin(BasePlugin):
 
 - `Header(text)` — section heading.
 - `Switch(key, text, default=False)` — boolean toggle.
-- `Input(key, text, default="")` — single-line text input.
+- `Input(key, text, default="", *, save_on="blur")` — single-line text input. Use `save_on="button"` for an inline **Save** action.
 - `Selector(key, text, items, default=0)` — dropdown storing the selected integer index.
 - `Button(key, text, on_click)` — action button invoking `on_click()`.
 - `Link(key, text, on_click, description="")` — navigation row with an arrow and muted subtitle, ideal for opening a `ui.Section` or `ui.Window`.
+- `AutoSwitch(key, text, default=False)` — switch with optional display conditions.
+- `SavedInput(key, text, default="", masked=False, *, save_on="blur")` — text input with the same save modes and optional masking on screen.
+- `PopupSelector(key, text, options, default)` — opens a native list, displays the current option next to the arrow and saves its string ID on selection.
+- `MultiSelector(key, text, options, default=[])` — stores a list of string IDs after each change. **Done** closes the popup. Long lists support search.
+- `Page(key, text, fields)` — opens a nested settings page.
+
+Pass `(id, label)` pairs to either popup selector. You can also supply a sync or async function that returns the pairs without taking arguments. `AutoSwitch`, `SavedInput`, `PopupSelector` and `MultiSelector` accept `visible_when=(key, value)` and `enabled_when=(key, value)`, evaluated against saved settings.
+
+Set each field's `default` to define its standard value. **Manage plugin → Reset settings** asks for confirmation and restores the declared defaults for this installation, including nested pages. Account settings and plugin data outside these fields stay intact. [Working settings example](https://github.com/Ovygram/Ovygram/blob/559f11bb666b94f687f3b21f5274295fa6482f72/tools/ovygram/examples/native_settings.ovyplugin)
 
 ## Persistent Data Files (`file_utils`)
 
@@ -94,8 +106,10 @@ def on_plugin_load(self):
 
 - `self.run_async(coro)` / `create_task(coro)` — returns a `concurrent.futures.Future`; cancelling it cancels the coroutine.
 - `await run_in_background(func, *args, **kwargs)` — executes blocking I/O or CPU work in a worker thread pool.
-- `await run_on_ui(func, *args, **kwargs)` — executes a synchronous callable on the main UI thread and returns its Python result.
-- `set_timer(seconds, callback, repeat=False)` — schedules a one-shot or repeating timer; returns a `Timer` with `.cancel()`.
+- `await run_on_ui(callback)` — executes a synchronous callable on the main UI thread and returns its Python result.
+- `set_timer(delay, callback, *, repeat=False)` — schedules a one-shot or repeating timer and returns a `concurrent.futures.Future` with `.cancel()`.
+
+While the installation dialog or plugin file picker suspends UI access, repeating timers skip blocked ticks and one-shot timers retry until they run or are cancelled.
 
 <Aside type="caution">
   Write settings (`set_setting`, `set_account_setting`) on the main thread only (inside `on_plugin_load`, UI callbacks, or via `await run_on_ui(...)`).
@@ -103,7 +117,7 @@ def on_plugin_load(self):
 
 ## Runtime Capability Checks (`desktop.supports`)
 
-Check whether the running Ovygram build publishes an SDK symbol before calling optional or newer SDK 5 APIs:
+Check whether the running Ovygram build publishes an SDK symbol before calling optional APIs:
 
 ```python
 import desktop

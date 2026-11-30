@@ -21,6 +21,7 @@ from file_utils import get_plugin_data_dir
 | `on_plugin_load(self)` | Главный | Инициализация, регистрация хуков, меню, команд, таймеров и UI. |
 | `on_plugin_unload(self)` | Главный | Необязательная очистка; регистрации SDK снимаются автоматически. |
 | `create_settings(self)` | Главный | Возвращает список элементов `ui.settings` для страницы плагина. |
+| `on_settings_changed(self, key, value)` | Хост плагинов | Вызывается после сохранения поля и для каждого поля, изменённого при сбросе. Поддерживается `async def`. |
 | `get_setting(key, default=None)` | Любой | Чтение общей настройки плагина (JSON-совместимые типы). |
 | `set_setting(key, value)` | Главный | Запись общей настройки экземпляра (`installation_id`). |
 | `get_account_setting(account_id, key, default=None)` | Любой | Чтение настройки конкретного аккаунта. |
@@ -34,18 +35,20 @@ from file_utils import get_plugin_data_dir
 
 ## Декларативные настройки (`ui.settings`)
 
-Верните список элементов из `create_settings()`. Редактируемые поля (`Switch`, `Input`, `Selector`) показывают кнопку **Сохранить настройки** и сохраняются при обновлении и откате. `Button` и `Link` вызывают обработчик напрямую (синхронный или `async def`).
+Верните список элементов из `create_settings()`. Переключатели и списки сохраняются при изменении. Текстовые поля сохраняются по Enter или при потере фокуса. Для отдельной кнопки сохранения передайте текстовому полю `save_on="button"`. `Button` и `Link` вызывают обработчик напрямую (синхронный или `async def`).
 
 ```python
-from ui.settings import Button, Header, Input, Link, Selector, Switch
+from ui.settings import Button, Header, Input, Link, PopupSelector, Switch
 
 class MyPlugin(BasePlugin):
     def create_settings(self):
         return [
             Header(self.tr("connection")),
             Switch("enabled", self.tr("enabled"), True),
-            Input("endpoint", self.tr("endpoint"), "https://example.com"),
-            Selector("mode", self.tr("mode"), ["Быстро", "Сбалансировано"], 0),
+            Input("endpoint", self.tr("endpoint"), "https://example.com", save_on="button"),
+            PopupSelector("mode", self.tr("mode"),
+                          [("fast", self.tr("fast")), ("balanced", self.tr("balanced"))],
+                          default="balanced"),
             Button("test", self.tr("test_btn"), self.test_connection),
             Link("dashboard", self.tr("open_page"), self.open_dashboard,
                  description=self.tr("open_desc")),
@@ -54,10 +57,19 @@ class MyPlugin(BasePlugin):
 
 - `Header(text)` — заголовок секции.
 - `Switch(key, text, default=False)` — переключатель.
-- `Input(key, text, default="")` — однострочное текстовое поле.
+- `Input(key, text, default="", *, save_on="blur")` — однострочное текстовое поле. `save_on="button"` добавляет кнопку **Сохранить** рядом с полем.
 - `Selector(key, text, items, default=0)` — список выбора (сохраняет целочисленный индекс).
 - `Button(key, text, on_click)` — кнопка действия `on_click()`.
 - `Link(key, text, on_click, description="")` — строка перехода со стрелкой и серой подсказкой (удобно открывать `ui.Section` или `ui.Window`).
+- `AutoSwitch(key, text, default=False)` — переключатель с условиями отображения.
+- `SavedInput(key, text, default="", masked=False, *, save_on="blur")` — текстовое поле с теми же режимами сохранения и необязательной маскировкой ввода.
+- `PopupSelector(key, text, options, default)` — нативный список. Активный вариант показан рядом со стрелкой. При выборе сохраняется его строковый ID.
+- `MultiSelector(key, text, options, default=[])` — сохраняет список строковых ID после каждого изменения. Кнопка **Готово** закрывает список. В длинных списках доступен поиск.
+- `Page(key, text, fields)` — открывает подраздел настроек.
+
+Передайте каждому всплывающему списку пары `(id, label)` или функцию без аргументов, которая их возвращает. Поддерживается `async def`. Для `AutoSwitch`, `SavedInput`, `PopupSelector` и `MultiSelector` условия `visible_when=(key, value)` и `enabled_when=(key, value)` проверяют сохранённые значения.
+
+Задайте стандартное значение поля через `default`. Пункт **Управление плагином → Сбросить настройки** запрашивает подтверждение и восстанавливает объявленные значения для текущей установки, включая подразделы. Настройки отдельных аккаунтов и данные вне объявленных полей сохраняются. [Рабочий пример настроек](https://github.com/Ovygram/Ovygram/blob/559f11bb666b94f687f3b21f5274295fa6482f72/tools/ovygram/examples/native_settings.ovyplugin)
 
 ## Каталог данных (`file_utils`)
 
@@ -94,8 +106,10 @@ def on_plugin_load(self):
 
 - `self.run_async(coro)` / `create_task(coro)` — возвращает `concurrent.futures.Future`; `.cancel()` отменяет корутину.
 - `await run_in_background(func, *args, **kwargs)` — запускает блокирующую функцию в пуле потоков.
-- `await run_on_ui(func, *args, **kwargs)` — выполняет синхронную функцию в главном потоке и возвращает её результат.
-- `set_timer(seconds, callback, repeat=False)` — одноразовый или периодический таймер с методом `.cancel()`.
+- `await run_on_ui(callback)` — выполняет синхронную функцию в главном потоке и возвращает её результат.
+- `set_timer(delay, callback, *, repeat=False)` — одноразовый или периодический таймер. Возвращает `concurrent.futures.Future` с методом `.cancel()`.
+
+Пока окно установки или выбора файла приостанавливает доступ к интерфейсу, повторный таймер пропускает заблокированные срабатывания, а одноразовый повторяет попытку до выполнения или отмены.
 
 <Aside type="caution">
   Записывайте настройки (`set_setting`, `set_account_setting`) только в главном потоке (из `on_plugin_load`, обработчиков UI или через `await run_on_ui(...)`).
@@ -103,7 +117,7 @@ def on_plugin_load(self):
 
 ## Проверка возможностей (`desktop.supports`)
 
-Проверяйте наличие API в текущей сборке Ovygram перед вызовом опциональных функций SDK 5:
+Проверяйте наличие API в текущей сборке Ovygram перед вызовом опциональных функций:
 
 ```python
 import desktop

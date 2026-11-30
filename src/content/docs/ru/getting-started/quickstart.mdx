@@ -1,6 +1,6 @@
 ---
 title: Быстрый старт
-description: Создайте, импортируйте, запустите и отладьте свой первый плагин Ovygram Desktop SDK 5 за 5 минут.
+description: Создайте, импортируйте, запустите и отладьте свой первый плагин Ovygram Desktop SDK 6 за 5 минут.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -29,14 +29,14 @@ import { Steps, Aside } from '@astrojs/starlight/components';
        "ru": "Добавляет пункт в главное меню с нативным диалогом приветствия.",
    }
    __platform__ = "desktop"
-   __desktop_sdk__ = 5
+   __desktop_sdk__ = 6
    __requirements__ = []
 
 
    class HelloPlugin(BasePlugin):
        TRANSLATIONS = {
-           "en": {"menu": "Say hello", "title": "Hello", "body": "Hello from Ovygram SDK 5!"},
-           "ru": {"menu": "Поздороваться", "title": "Привет", "body": "Привет из Ovygram SDK 5!"},
+           "en": {"menu": "Say hello", "title": "Hello", "body": "Hello from Ovygram SDK 6!"},
+           "ru": {"menu": "Поздороваться", "title": "Привет", "body": "Привет из Ovygram SDK 6!"},
        }
 
        def on_plugin_load(self):
@@ -74,4 +74,4 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 
 - [Упаковка и зависимости](/ovygram-docs/ru/getting-started/packaging/) — многофайловые архивы `.ovyzip`, метаданные, библиотеки с PyPI и перенос Android-плагинов.
 - [Жизненный цикл, настройки и потоки](/ovygram-docs/ru/sdk/lifecycle-settings/) — `BasePlugin`, декларативные настройки и фоновые задачи.
-- [31 рабочий пример](/ovygram-docs/ru/examples/) — полезные плагины и демонстрации SDK 5.
+- [32 рабочих примера](/ovygram-docs/ru/examples/) — полезные плагины и демонстрации SDK 6.

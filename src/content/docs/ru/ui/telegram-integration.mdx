@@ -14,12 +14,41 @@ rule = ui.add_menu_item("message", self.tr("copy"), self.on_copy,
 
 | `menu` | Где появляется | Поля `MenuContext` |
 | --- | --- | --- |
-| `"main"` | Боковое главное меню Telegram | `account_id` (`chat=None`, `message=None`) |
+| `"main"` | Сворачиваемая группа **Плагины** в боковом меню. При каждом открытии меню группа свёрнута. | `account_id` (`chat=None`, `message=None`) |
 | `"chat"` | «⋮» в заголовке чата и контекстное меню списка чатов | `account_id`, `chat` |
 | `"profile"` | <Badge text="SDK 4" variant="tip" /> Меню профиля пользователя, группы или канала | `account_id`, `chat` |
 | `"message"` | Контекстное меню сообщения | `account_id`, `chat`, `message` |
+| `"send"` | <Badge text="SDK 6" variant="tip" /> Правый клик по кнопке отправки | `account_id`, `chat`, `topic_id`, `window` |
 
 `callback(menu)` может быть синхронным или `async def`. `rule.remove()` снимает пункт меню.
+
+В меню сообщения `MenuContext` также содержит исходное `window`, `topic_id`, `selected_messages` (кортеж `MenuMessageRef(chat_id, message_id)`) и `selected_text`, если клиент разрешает копирование. Например, после миграции группы выбранные сообщения могут иметь другой ID чата.
+
+### Штатные пункты, информационные строки и подменю <Badge text="SDK 6" variant="tip" />
+
+`ui.modify_menu_item(menu, action, ...)` скрывает, переименовывает, перемещает или заменяет обработчик поддерживаемого штатного пункта. `hide=True` используется отдельно. Переименование и перемещение сохраняют исходный обработчик, если не передан `on_click`.
+
+| `menu` | Штатные ID в `ui.POPUP_MENU_ACTIONS` |
+| --- | --- |
+| `"message"` | `reply`, `copy_text`, `copy_link`, `forward`, `edit`, `pin` |
+| `"chat"` | `open_profile`, `pin`, `edit_contact` |
+| `"profile"` | `edit_contact` |
+| `"send"` | `silent`, `schedule`, `when_online` |
+
+Для вставки или перемещения относительно штатного ID передайте один из параметров `before` или `after`. Если штатного пункта нет в текущем меню, новая строка уйдёт в конец, а существующая останется на месте. Доступность штатных пунктов определяет клиент.
+
+`ui.add_menu_info(menu, text, on_open=...)` добавляет строку для чтения. Синхронный или асинхронный обработчик получает контекст меню и может вернуть новую подпись. `None` оставляет исходную подпись. Результат отбрасывается после закрытия меню. `ui.add_menu_submenu(menu, text, actions)` принимает от 1 до 16 пар `(label, callback)`. Обработчики получают контекст исходного меню.
+
+```python
+ui.add_menu_info("message", self.tr("checking_note"),
+                 after="copy_text", on_open=self.describe_note)
+ui.add_menu_submenu("message", self.tr("plugin_actions"), [
+    (self.tr("reading_settings"),
+     lambda menu: ui.open_settings(window=menu.window, field="mode")),
+])
+```
+
+`ui.open_settings(window=..., field=...)` открывает настройки текущей установки в указанном окне и переходит к подразделу нужного поля. Страница `ui.Section` может открываться из ссылки `Link` в настройках без отдельного пункта в боковом меню.
 
 ## Свои кнопки в панелях Telegram
 
@@ -41,7 +70,7 @@ btn = ui.add_panel_button(
 btn.update(text="✓", tooltip=self.tr("done"))
 ```
 
-Обработчик получает `PanelContext(account_id, chat, panel, handle)`. Лимиты: ширина `32`–`160`, приоритет `-10000`..`10000`, до 16 кнопок на установку (64 на весь клиент).
+В `PanelContext` приходят `account_id`, `chat`, `panel`, `handle` и исходное `window`. Для кнопки строки ввода может прийти снимок редактора `snapshot`. Ширина от `32` до `160`, приоритет от `-10000` до `10000`, до 16 кнопок на установку и 64 на весь клиент. При нехватке места действия попадают в меню **…**, если для него хватает ширины.
 
 ## Постоянное встраивание (`ui.Placement`) <Badge text="SDK 4" variant="tip" />
 
@@ -56,6 +85,8 @@ self.placement = ui.Placement(
 ```
 
 Именованные контейнеры: `"settings.main"`, `"search.field"`, `"search.calendar"`, `"search.filters"`. Используйте [`widget_inspector.ovyplugin`](https://github.com/Ovygram/Ovygram/blob/main/tools/ovygram/examples/widget_inspector.ovyplugin) (`Ctrl+Shift+I`), чтобы смотреть классы, имена и доступные `positions` (`inside`, `before`, `after`). Защищённые системные окна закрыты для встраивания.
+
+В SDK 6 параметр `with_context=True` передаёт фабрике `PlacementContext(handle, name, window, account_id, chat, topic_id)`. По умолчанию фабрика получает строковый дескриптор. Точки `profile.actions`, `profile.before_media` и `profile.content` передают профиль, открытый в этом окне.
 
 ## Встроенные элементы, клавиши и палитра
 
