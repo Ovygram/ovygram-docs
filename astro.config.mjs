@@ -107,6 +107,16 @@ export default defineConfig({
 							slug: 'getting-started/quickstart',
 						},
 						{
+							label: 'Install and Update Ovygram',
+							translations: { ru: 'Установка и обновление Ovygram' },
+							slug: 'getting-started/install-ovygram',
+						},
+						{
+							label: 'Install and Manage Plugins',
+							translations: { ru: 'Установка и управление плагинами' },
+							slug: 'getting-started/manage-plugins',
+						},
+						{
 							label: 'Packaging & Dependencies',
 							translations: { ru: 'Упаковка и зависимости' },
 							slug: 'getting-started/packaging',

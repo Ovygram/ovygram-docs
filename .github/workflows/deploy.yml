@@ -2,7 +2,7 @@ name: Deploy Ovygram Docs to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [docs-init]
   workflow_dispatch:
 
 permissions:

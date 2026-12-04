@@ -85,6 +85,8 @@ pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --no
 pip download --only-binary=:all: --python-version 3.13 --platform manylinux2014_x86_64 --no-deps <пакет>
 ```
 
+Если зависимость не установилась, откройте карточку плагина и посмотрите ошибку. `ResolutionImpossible` означает, что включённые плагины требуют несовместимые версии одной библиотеки. Исправьте требования или отключите конфликтующий плагин и повторите попытку. Журнал последнего запуска pip находится в `plugins/dependencies/install.log` в профиле Ovygram.
+
 ## Перенос Android-плагинов
 
 Ovygram сохраняет привычный контракт (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), но это **Telegram Desktop** — без Java, Android API и эмуляции Xposed.

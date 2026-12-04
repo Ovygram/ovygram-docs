@@ -1,0 +1,30 @@
+---
+title: Install and Manage Plugins
+description: Install a plugin, understand verification badges, and manage updates and rollback.
+---
+
+## Install a plugin
+
+Open a `.ovyplugin` or `.ovyzip` file in a chat, or import it in **Settings → Plugins**. Review its name, author, description, and verification badge. Confirm installation, then enable the plugin in **Settings → Plugins**. Only enable plugins from sources you trust.
+
+## Understand verification badges
+
+| Status | What it means |
+| --- | --- |
+| Verified | Moderation approved this exact package. |
+| Official | The registry confirmed this exact package as an official Ovygram plugin. |
+| Unverified | The package has no current verification. Check the author and source before enabling it. |
+| Verification unavailable | Ovygram could not confirm the status. Automatic updates are held until verification succeeds. |
+| Verification revoked | An earlier approval was withdrawn. The plugin loses its trusted badge and Ovygram notifies you. |
+| Blocked | Ovygram prevents installation and disables that version if it is already installed. |
+
+An update is verified separately. Replacing a verified package with an unverified file requires extra confirmation and leaves the replacement disabled.
+
+## Update, roll back, or remove a plugin
+
+- In **Settings → Plugins**, choose **Check for updates**. Apply the offered update from the plugin card or open its settings to see its details. To use a local package, choose **Update from file**.
+- An update keeps the instance's settings and data. Use **Roll back** on the plugin page when a previous version is available. If the registry revokes or blocks a version, Ovygram can offer a previously approved version from the same author.
+- When importing a file with the same plugin ID, you can update an existing instance. A separate installation may be available for an unverified copy. Each instance has its own settings and data.
+- To remove a plugin, select **Delete** on its card and confirm. You can choose to keep its settings and data. A fresh installation does not automatically reuse them.
+
+If a plugin cannot start because a library failed to install, see [Packaging & Dependencies](/ovygram-docs/getting-started/packaging/).

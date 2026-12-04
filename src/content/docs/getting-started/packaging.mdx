@@ -85,6 +85,8 @@ pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --no
 pip download --only-binary=:all: --python-version 3.13 --platform manylinux2014_x86_64 --no-deps <package>
 ```
 
+If a dependency fails to install, open the plugin card to see the error. `ResolutionImpossible` means enabled plugins require incompatible versions of a package. Adjust the requirements or turn off the conflicting plugin and try again. The last pip run is recorded in `plugins/dependencies/install.log` in the Ovygram profile.
+
 ## Porting Android Plugins
 
 Ovygram keeps familiar concepts (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), but it is **Telegram Desktop**, not Android — there is no Java, Android SDK, or Xposed emulation.
