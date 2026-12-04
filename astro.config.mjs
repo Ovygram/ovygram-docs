@@ -111,6 +111,11 @@ export default defineConfig({
 							translations: { ru: 'Упаковка и зависимости' },
 							slug: 'getting-started/packaging',
 						},
+						{
+							label: 'Publishing Plugins',
+							translations: { ru: 'Публикация плагинов' },
+							slug: 'getting-started/publishing',
+						},
 					],
 				},
 				{

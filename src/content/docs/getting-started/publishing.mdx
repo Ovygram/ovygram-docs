@@ -1,0 +1,24 @@
+---
+title: Publishing Plugins
+description: Submit a plugin for review, manage submissions, and request removal of a published version.
+---
+
+## Submit a plugin for review
+
+1. Open a private chat with [@OvygramApp](https://t.me/OvygramApp), send `/start`, then use `/rules` to read the [mandatory publishing rules](https://ovygram.opik.net/rules/).
+2. Send `<id>.ovyplugin` or `<id>.ovyzip` as a file. The bot accepts plugin files up to 20 MiB. See [Packaging & Dependencies](/ovygram-docs/getting-started/packaging/) for the required metadata. Choose `__release__ = True` for a public release or `False` for a review without catalog publication.
+3. The bot creates a draft. You can attach text, photos, and documents in up to 30 messages with a combined limit of 28,000 text characters. Choose **Отправить на проверку** (Submit for review) or **Отправить без комментариев** (Submit without comments).
+
+You can have one open draft and up to 10 pending submissions, including that draft. The Telegram account that sends the file is recorded as the author. Use the same account for new versions of a public plugin.
+
+## Check the status or cancel a submission
+
+Send `/my` in your private chat with the bot, then select a plugin and its version. The card shows the status, full description, and the reason for a decision when available. Use **Комментарии** (Comments) to open the submission's comments and attachments.
+
+To cancel a draft or a submission that is still awaiting review, open its card, choose **Отменить заявку на проверку** (Cancel submission), and confirm. If the submission was rejected or cancelled, correct the package before sending it again. Resending an identical file does not create a new submission.
+
+## Request removal of a published version
+
+In `/my`, open the published version, choose **Запросить удаление с GitHub** (Request removal from GitHub), and confirm. The bot will notify you of the result after moderation.
+
+If the request is approved, that version is removed from the catalog and the repository's current branch. The Git history, installed copies, and review status are retained.
