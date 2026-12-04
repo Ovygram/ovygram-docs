@@ -80,7 +80,7 @@ export default defineConfig({
 					optionalLinks: [
 						{
 							label: '32 Working Example Plugins',
-							url: 'https://github.com/Ovygram/Ovygram/tree/559f11bb666b94f687f3b21f5274295fa6482f72/tools/ovygram/examples',
+							url: 'https://github.com/Ovygram/Ovygram/tree/a6fa767e03a41b89b9ea78cbdd07a1c8d22a3627/tools/ovygram/examples',
 							description: 'SDK examples with EN/RU localization, including the SDK 6 settings demo.',
 						},
 						{
@@ -90,7 +90,7 @@ export default defineConfig({
 						},
 						{
 							label: 'SDK Type Stubs (.pyi)',
-							url: 'https://github.com/Ovygram/Ovygram/tree/559f11bb666b94f687f3b21f5274295fa6482f72/Telegram/PluginSDK',
+							url: 'https://github.com/Ovygram/Ovygram/tree/a6fa767e03a41b89b9ea78cbdd07a1c8d22a3627/Telegram/PluginSDK',
 							description: 'Authoritative Python type stubs for desktop.* and BasePlugin.',
 						},
 					],
