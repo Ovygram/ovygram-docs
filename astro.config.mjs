@@ -133,6 +133,11 @@ export default defineConfig({
 					translations: { ru: 'Основы SDK' },
 					items: [
 						{
+							label: 'What’s new in SDK 7',
+							translations: { ru: 'Что нового в SDK 7' },
+							slug: 'sdk/sdk-7',
+						},
+						{
 							label: 'Lifecycle, Settings & Async',
 							translations: { ru: 'Жизненный цикл, настройки и потоки' },
 							slug: 'sdk/lifecycle-settings',

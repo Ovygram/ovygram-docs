@@ -1,0 +1,67 @@
+---
+title: What's new in Desktop SDK 7
+description: Selection, client actions, settings, local text and media in Ovygram.
+---
+
+Plugins using these APIs declare `__desktop_sdk__ = 7`. Earlier package formats and APIs remain supported.
+
+## Message selection
+
+```python
+from desktop import ui
+
+ui.add_menu_item("message", self.tr("show_selection"), self.show_selection,
+                 when="text_selected", after="copy_text")
+```
+
+`when="text_selected"` requires copyable selected text. `when="messages_selected"` requires whole-message selection. Both conditions also work with `add_menu_info` and `add_menu_submenu`.
+
+`MenuContext` captures the selection as the popup opens. `selected_text` contains the text, `selected_entities` contains typed TL entities with UTF-16 offsets relative to that text, and `selected_messages` contains chat and message IDs. The context includes the originating account, chat, topic and window. Copy-protected text and its entities are absent.
+
+## Native client actions
+
+```python
+from dataclasses import replace
+from desktop import actions
+from hook_utils import HookResult, MODIFY
+
+def copy_action(action):
+    return HookResult(MODIFY, replace(action, text=action.text.strip()))
+
+actions.before("copy_text", copy_action)
+```
+
+`ClientActionContext` contains `action`, `account_id`, `chat_id`, `message_id`, `text`, and `details`. Return `None` or a `HookResult` from the synchronous handler. `CANCEL` cancels the action. On actions that supply text, `MODIFY` or `MODIFY_FINAL` can replace it. The host has a 100 ms budget, and the client uses its normal behavior on timeout or failure.
+
+| Action | Context |
+| --- | --- |
+| `message_menu`, `select_message`, `reply`, `forward` | Chat and message, plus `details["count"]` for forwarding |
+| `attachment_menu`, `send_attachments` | Chat, plus count and file names on send |
+| `copy_text` | Native copy text after checking the chat's copy restrictions |
+| `open_external_link`, `open_tg_link` | URL, checked by the client on replacement. Internal links support navigation commands such as `resolve`, `join` and `openmessage` |
+| `open_attachment`, `media_viewer` | Message reference, file name and extension or media kind |
+| `notification` | Ordinary message preview after privacy checks |
+
+`media.on_file_open("txt", callback)` registers an extension handler. Call `await media.open_attachment_copy(action)` inside it to copy the file the user opened into the installation's data. The client shares this file with the installation that cancelled the original action.
+
+## Events, settings and local text
+
+- `app_state_changed` reports `ready` after loading the installation, `active` and `inactive` on application focus changes, and `stopping` before unloading.
+- `plugin_state_changed` reports the plugin ID and `loaded`, `unloaded`, `enabled` or `disabled`.
+- `settings_opened` is delivered to the installation whose settings page opened.
+- `link_opened` reports the final URL and handling result for supported `tg://` navigation links.
+- `interface_event` reports `details["name"]`. Values include `plugins_opened`, `active_sessions_opened`, `proxies_opened`, `pinned_bar_changed`, `dialogs_search_focus` and `autocomplete_requested`.
+
+`self.export_settings()` returns a copy of `{"settings": ..., "account_settings": ...}`. `self.import_settings(snapshot)` validates the entire snapshot and writes it atomically to the current installation.
+
+`ui.override_text(target, field, text)` returns a rule with `remove()`. Messages support `message_text`. Chats support `dialog_name`, `chat_title`, `chat_subtitle`, `profile_phone`, `profile_username`, `profile_about` and `profile_row_1` to `profile_row_3`. Overrides affect local rendering and are removed on unload.
+
+`desktop.formatting` provides `parse_html`, `parse_markdown`, `to_html` and `to_markdown` for common formatting including bold, italic, underline, strikethrough, spoilers, code and links.
+
+## Pickers and local media
+
+- `await client.pick_chats(account, kinds=…, multiple=…, selected=…, title=…)` opens the native chat picker. Kinds include `user`, `bot`, `group` and `channel`. Supply chats or IDs in `selected` to preselect multiple entries.
+- `await media.pick_file(account, title=…, filter=…)` copies one file. `await media.pick_files(...)` copies up to four. The filter uses Qt's file-dialog format.
+- `await media.local_info(account, path)` reads metadata, and `await media.video_frame(account, path, position_ms)` returns PNG bytes or `None`.
+- `await media.play_local_audio(account, path)` plays a short local track. `await media.stop_local_audio(account)` stops this installation's track. Media inputs are limited to 12 MiB, and playback to two minutes.
+- `await media.sticker_cache(account, kind)` reads `sets`, `recent`, `favorites` or `gifs` from the current account cache. Use `await media.sticker_set(account, set_id)` for the documents in one cached set.

@@ -1,0 +1,67 @@
+---
+title: Что нового в Desktop SDK 7
+description: Выделение, перехват действий, настройки, локальный текст и медиа в Ovygram.
+---
+
+Новые плагины объявляют `__desktop_sdk__ = 7`. Формат файлов и API предыдущих версий поддерживаются.
+
+## Выделение в меню сообщения
+
+```python
+from desktop import ui
+
+ui.add_menu_item("message", self.tr("show_selection"), self.show_selection,
+                 when="text_selected", after="copy_text")
+```
+
+`when="text_selected"` требует доступного для копирования выделенного текста. `when="messages_selected"` требует выделенных целиком сообщений. Условие также доступно в `add_menu_info` и `add_menu_submenu`.
+
+Обработчик получает снимок `MenuContext` в момент открытия меню. `selected_text` содержит строку, `selected_entities` содержит типизированные TL-сущности со смещениями UTF-16 относительно строки, а `selected_messages` содержит пары ID чата и сообщения. Снимок включает исходный аккаунт, чат, тему и окно. Для защищённого текста строка и сущности пустые.
+
+## Перехват штатных действий
+
+```python
+from dataclasses import replace
+from desktop import actions
+from hook_utils import HookResult, MODIFY
+
+def copy_action(action):
+    return HookResult(MODIFY, replace(action, text=action.text.strip()))
+
+actions.before("copy_text", copy_action)
+```
+
+`ClientActionContext` содержит `action`, `account_id`, `chat_id`, `message_id`, `text` и `details`. Синхронный обработчик возвращает `None` или `HookResult`. `CANCEL` отменяет действие. Для действий с текстом `MODIFY` или `MODIFY_FINAL` заменяет поле `text`. Мост даёт обработчикам 100 мс. При сбое или истечении времени клиент выполняет штатное действие.
+
+| Действие | Контекст |
+| --- | --- |
+| `message_menu`, `select_message`, `reply`, `forward` | Чат и сообщение, у пересылки также `details["count"]` |
+| `attachment_menu`, `send_attachments` | Чат, при отправке также количество и имена файлов |
+| `copy_text` | Текст штатной команды копирования сообщения с учётом ограничений чата |
+| `open_external_link`, `open_tg_link` | URL. Замена проходит проверку клиента. Перехват внутренних ссылок доступен для обычной навигации, например `resolve`, `join` и `openmessage` |
+| `open_attachment`, `media_viewer` | Ссылка на сообщение, имя и расширение файла либо тип медиа |
+| `notification` | Видимое превью обычного сообщения после применения настроек конфиденциальности |
+
+`media.on_file_open("txt", callback)` регистрирует обработчик расширения. В обработчике `await media.open_attachment_copy(action)` выдаёт управляемую копию выбранного пользователем файла в каталоге плагина. Она доступна установке, обработчик которой остановил штатное открытие.
+
+## События, настройки и текст
+
+- `app_state_changed` сообщает `ready` после загрузки установки, `active` и `inactive` при активации клиента, `stopping` перед выгрузкой.
+- `plugin_state_changed` сообщает ID плагина и состояние `loaded`, `unloaded`, `enabled` или `disabled`.
+- `settings_opened` доставляется установке, чью страницу настроек открыли.
+- `link_opened` сообщает итоговый URL и результат штатной обработки навигационной ссылки `tg://`.
+- `interface_event` сообщает `details["name"]`. Доступны `plugins_opened`, `active_sessions_opened`, `proxies_opened`, `pinned_bar_changed`, `dialogs_search_focus` и `autocomplete_requested`.
+
+`self.export_settings()` возвращает копию `{"settings": ..., "account_settings": ...}`. `self.import_settings(snapshot)` проверяет весь снимок и записывает его одной операцией для текущей установки.
+
+`ui.override_text(target, field, text)` возвращает правило с `remove()`. Для сообщения доступно `message_text`, для чата — `dialog_name`, `chat_title`, `chat_subtitle`, `profile_phone`, `profile_username`, `profile_about` и `profile_row_1`–`profile_row_3`. Правило применяется к отображению и снимается при выключении плагина.
+
+`desktop.formatting` предоставляет `parse_html`, `parse_markdown`, `to_html` и `to_markdown` для распространённой разметки, включая жирный текст, курсив, подчёркивание, зачёркивание, спойлеры, код и ссылки.
+
+## Выбор и локальные медиа
+
+- `await client.pick_chats(account, kinds=…, multiple=…, selected=…, title=…)` открывает нативный выбор чатов. `kinds` принимает `user`, `bot`, `group`, `channel`. `selected` содержит чаты или ID для предварительного выбора при мультивыборе.
+- `await media.pick_file(account, title=…, filter=…)` копирует один файл. `await media.pick_files(...)` копирует до четырёх файлов. `filter` принимает обычный фильтр файлового диалога Qt.
+- `await media.local_info(account, path)` читает метаданные, `await media.video_frame(account, path, position_ms)` возвращает PNG или `None`.
+- `await media.play_local_audio(account, path)` воспроизводит короткий локальный трек. `await media.stop_local_audio(account)` останавливает трек этой установки. Обработка принимает файлы до 12 МиБ, воспроизведение — до двух минут.
+- `await media.sticker_cache(account, kind)` читает `sets`, `recent`, `favorites` или `gifs` из текущего кэша аккаунта. Вызов `await media.sticker_set(account, set_id)` возвращает документы одного набора из кэша.
