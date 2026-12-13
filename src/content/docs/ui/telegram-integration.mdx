@@ -30,12 +30,19 @@ Use `ui.modify_menu_item(menu, action, ...)` to hide, rename, move or replace a 
 
 | `menu` | Built-in IDs in `ui.POPUP_MENU_ACTIONS` |
 | --- | --- |
-| `"message"` | `reply`, `copy_text`, `copy_link`, `forward`, `edit`, `pin` |
+| `"message"` | `reply`, `copy_text`, `copy_link`, `forward`, `edit`, `pin`, `select`, `send_to_saved` |
 | `"chat"` | `open_profile`, `pin`, `edit_contact` |
 | `"profile"` | `edit_contact` |
 | `"send"` | `silent`, `schedule`, `when_online` |
 
-Use one of `before` or `after` to place a plugin action, info row, submenu or built-in action relative to a supported ID. If the anchor is absent, new rows go at the end and existing rows stay in place. The client decides which built-in actions are available.
+Plugin actions, informational rows and submenus in the message menu appear after Select (`select`) by default. If Select is unavailable, the client uses Forward (`forward`), then the end of the menu if Forward is also unavailable. The ID `send_to_saved` refers to Send to Saved Messages.
+
+Pass either `before` or `after` when registering a row. If the requested anchor is unavailable, the client uses the default position. Call `rule.move(before=...)` or `rule.move(after=...)` to change the registered row's position the next time its menu opens. Call `rule.move()` to restore the default position. Use `ui.modify_menu_item()` to move a supported built-in action.
+
+```python
+rule = ui.add_menu_item("message", self.tr("note"), self.on_note, after="select")
+rule.move(before="send_to_saved")
+```
 
 `ui.add_menu_info(menu, text, on_open=...)` adds a read-only row. The optional sync or async callback receives the popup context and can return replacement text. Returning `None` keeps the initial text. Results for closed popups are discarded. `ui.add_menu_submenu(menu, text, actions)` takes 1–16 `(label, callback)` pairs. Each callback receives the original popup context.
 

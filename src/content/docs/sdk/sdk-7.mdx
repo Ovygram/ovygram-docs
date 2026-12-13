@@ -5,6 +5,8 @@ description: Selection, client actions, settings, local text and media in Ovygra
 
 Plugins using these APIs declare `__desktop_sdk__ = 7`. Earlier package formats and APIs remain supported.
 
+The [message menu](/ovygram-docs/ui/telegram-integration/) supports the `select` and `send_to_saved` anchors and lets plugins reposition registered rows with `rule.move()`.
+
 ## Search and interface controls
 
 - [The `search_text_changed` event and `ui.lock_chat(chat)`](/ovygram-docs/sdk/events-hooks/#search-input) let plugins react to search input and control chat navigation in the client.
