@@ -14,7 +14,7 @@ export default defineConfig({
 				ru: 'Ovygram Plugin SDK',
 			},
 			description:
-				'Official documentation for Ovygram Desktop Plugin SDK 6 — Python 3.13 plugins for Telegram Desktop.',
+				'Official documentation for Ovygram Desktop Plugin SDK 7 — Python 3.13 plugins for Telegram Desktop.',
 			defaultLocale: 'root',
 			locales: {
 				root: {
@@ -41,10 +41,10 @@ export default defineConfig({
 				starlightLlmsTxt({
 					projectName: 'Ovygram Desktop Plugin SDK',
 					description:
-						'Ovygram Desktop Plugin SDK 6 lets developers build Python 3.13 plugins (.ovyplugin / .ovyzip) for Ovygram (a Telegram Desktop client) with native Telegram Qt UI, contextual menus, autosaving settings, optional offline WebView, Telegram TL API access, message/RPC hooks, commands, actions, media helpers, and EN/RU localization.',
+						'Ovygram Desktop Plugin SDK 7 lets developers build Python 3.13 plugins (.ovyplugin / .ovyzip) for Ovygram (a Telegram Desktop client) with native Telegram Qt UI, contextual menus, autosaving settings, optional offline WebView, Telegram TL API access, message/RPC hooks, commands, actions, media helpers, and EN/RU localization.',
 					details: [
 						'Key rules when writing Ovygram Desktop plugins:',
-						'- Always declare literal module-level metadata: __id__, __name__, __description__, __author__, __version__, __release__, __platform__ = "desktop", __desktop_sdk__ = 6, and __requirements__ = [].',
+						'- Always declare literal module-level metadata: __id__, __name__, __description__, __author__, __version__, __release__, __platform__ = "desktop", __desktop_sdk__ = 7, and __requirements__ = [].',
 						'- Always localize user-facing strings in both English and Russian using __name_i18n__, __description_i18n__, and self.tr(...) / desktop.i18n (with English fallback).',
 						'- Never block the UI thread: keep hooks (before_send, before_rpc, after_rpc, before_updates) fast and synchronous; run network, disk, and long tasks in async def or desktop_utils.run_in_background.',
 						'- Never use Android/Java/Xposed APIs; use desktop.client, desktop.tl, desktop.ui, desktop.media, desktop.commands, desktop.actions, desktop.lists, desktop.search, desktop.notifications, desktop.components, and desktop.i18n.',
@@ -79,7 +79,7 @@ export default defineConfig({
 					],
 					optionalLinks: [
 						{
-							label: '32 Working Example Plugins',
+							label: '35 Working Example Plugins',
 							url: 'https://github.com/Ovygram/Ovygram/tree/a6fa767e03a41b89b9ea78cbdd07a1c8d22a3627/tools/ovygram/examples',
 							description: 'SDK examples with EN/RU localization, including the SDK 6 settings demo.',
 						},
@@ -211,8 +211,8 @@ export default defineConfig({
 					translations: { ru: 'Ресурсы' },
 					items: [
 						{
-							label: 'Example Plugins (32)',
-							translations: { ru: 'Примеры плагинов (32)' },
+							label: 'Example Plugins (35)',
+							translations: { ru: 'Примеры плагинов (35)' },
 							slug: 'examples',
 						},
 						{

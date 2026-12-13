@@ -28,7 +28,7 @@ Metadata is parsed statically with Python's `ast` module **without executing plu
 | `__version__` | Yes | Up to 15 chars, dot-separated numbers, optional Latin suffix only after a dot (`1`, `1.2`, `1.2b`, `1.2.3rc1`). |
 | `__release__` | Moderation | `True` (public repository release) or `False` (local/unlisted). Defaults to `False` on local import; required explicitly for moderation submissions. |
 | `__platform__` | Yes | Must be `"desktop"`. |
-| `__desktop_sdk__` | Yes | Integer from `1` to `6`. Declare the minimum version the plugin uses. Use `6` for the new settings fields and menu APIs. |
+| `__desktop_sdk__` | Yes | Integer from `1` to `7`. Declare the minimum version the plugin uses. Use `7` for [SDK 7 APIs](/ovygram-docs/sdk/sdk-7/). |
 | `__requirements__` | Optional | List of up to 32 PyPI requirement strings (max 200 chars each). |
 
 The entry module must define exactly one subclass of `base_plugin.BasePlugin`.
@@ -91,9 +91,9 @@ If a dependency fails to install, open the plugin card to see the error. `Resolu
 
 Ovygram keeps familiar concepts (`BasePlugin`, `HookResult`, `HookStrategy`, `create_settings`, `get_setting`/`set_setting`), but it is **Telegram Desktop**, not Android — there is no Java, Android SDK, or Xposed emulation.
 
-| Android pattern | Ovygram Desktop SDK 6 |
+| Android pattern | Ovygram Desktop SDK 7 |
 | --- | --- |
-| Android metadata | Add `__platform__ = "desktop"`, `__desktop_sdk__ = 6`, `__release__`, and EN/RU i18n tags |
+| Android metadata | Add `__platform__ = "desktop"`, `__desktop_sdk__ = 7`, `__release__`, and EN/RU i18n tags |
 | `TLRPC.TL_*` callbacks | `await desktop.client.rpc(account, desktop.tl.messages.getHistory(...))` |
 | Sending messages/files | `await desktop.client.send_message(chat, text)` / `await desktop.media.send_file(...)` |
 | Hooks | `self.add_hook("before_send" \| "before_rpc" \| "after_rpc" \| "before_updates", cb)` |
